@@ -108,15 +108,37 @@ internal static class Program
         if (parameters.ValueKind != JsonValueKind.Object) return;
         if (parameters.TryGetProperty("rootUri", out var rootUri))
             workspaceRoot = FilePath(rootUri.GetString());
-        if (workspaceRoot is not null) return;
-        if (parameters.TryGetProperty("rootPath", out var rootPath) && rootPath.ValueKind == JsonValueKind.String)
+        if (workspaceRoot is null
+            && parameters.TryGetProperty("rootPath", out var rootPath) && rootPath.ValueKind == JsonValueKind.String)
             workspaceRoot = rootPath.GetString();
-        if (workspaceRoot is not null) return;
-        if (parameters.TryGetProperty("workspaceFolders", out var folders)
+        if (workspaceRoot is null
+            && parameters.TryGetProperty("workspaceFolders", out var folders)
             && folders.ValueKind == JsonValueKind.Array
             && folders.GetArrayLength() > 0)
         {
             workspaceRoot = FilePath(folders[0].GetProperty("uri").GetString());
+        }
+
+        if (parameters.TryGetProperty("initializationOptions", out var options)
+            && options.ValueKind == JsonValueKind.Object
+            && options.TryGetProperty("templateRoot", out var root)
+            && root.ValueKind == JsonValueKind.String
+            && root.GetString() is { } configuredRoot
+            && !string.IsNullOrWhiteSpace(configuredRoot))
+        {
+            try
+            {
+                if (Path.IsPathFullyQualified(configuredRoot))
+                    workspaceRoot = Path.GetFullPath(configuredRoot);
+                else if (workspaceRoot is not null)
+                    workspaceRoot = Path.GetFullPath(configuredRoot, workspaceRoot);
+                else
+                    Console.Error.WriteLine("TextTemplate requires an absolute template root when no workspace folder is open.");
+            }
+            catch (ArgumentException error)
+            {
+                Console.Error.WriteLine($"Invalid TextTemplate root: {error.Message}");
+            }
         }
     }
 

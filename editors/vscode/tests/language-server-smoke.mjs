@@ -9,6 +9,9 @@ const extensionRoot = process.cwd();
 const serverPath = path.join(extensionRoot, 'server', 'dist', 'TextTemplate.LanguageServer.dll');
 const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), 'texttemplate-lsp-'));
 const templateRoot = path.join(workspaceRoot, 'reference');
+const configuredRoot = process.argv.includes('--configured-root');
+const openedFolder = configuredRoot ? path.join(workspaceRoot, 'project') : workspaceRoot;
+await mkdir(openedFolder, { recursive: true });
 await mkdir(path.join(templateRoot, 'templates'), { recursive: true });
 await mkdir(path.join(templateRoot, 'subtemplates'), { recursive: true });
 await writeFile(path.join(templateRoot, 'subtemplates', 'sharedPet.template'), '[Shared pet]');
@@ -73,7 +76,13 @@ function send(message) {
 }
 
 try {
-	send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { rootUri: pathToFileURL(workspaceRoot).href } });
+	send({
+		jsonrpc: '2.0', id: 1, method: 'initialize',
+		params: {
+			rootUri: pathToFileURL(openedFolder).href,
+			initializationOptions: { templateRoot: configuredRoot ? path.relative(openedFolder, templateRoot) : '' }
+		}
+	});
 	const initialized = await nextMessage();
 	assert.equal(initialized.id, 1);
 	assert.deepEqual(initialized.result.capabilities.textDocumentSync, { openClose: true, change: 1 });

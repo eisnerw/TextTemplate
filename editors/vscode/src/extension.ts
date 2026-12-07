@@ -17,6 +17,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		debug: { command: 'dotnet', args: [serverModule], transport: TransportKind.stdio }
 	};
 	const clientOptions: LanguageClientOptions = {
+		initializationOptions: { templateRoot: vscode.workspace.getConfiguration('texttemplate').get<string>('root', '') },
 		documentSelector: [
 			{ scheme: 'file', language: 'texttemplate' },
 			{ scheme: 'untitled', language: 'texttemplate' }

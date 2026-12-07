@@ -14,6 +14,24 @@ and `subtemplates/` directories under the workspace, including nested layouts
 such as `reference/templates/`. Diagnostics appear as editor markers and in the
 Problems panel.
 
+### Template root
+
+Use **TextTemplate: Root** in Settings or set `texttemplate.root` in
+`.vscode/settings.json` to the directory containing both `templates/` and
+`subtemplates/`. For example, from this repository's workspace:
+
+```json
+{
+  "texttemplate.root": "reference"
+}
+```
+
+Relative paths start at the workspace folder (the first folder in a multi-root
+workspace). Absolute paths can point outside the workspace and work when opening
+a file without a workspace. Leave the setting blank to discover the root from
+the open file's parent directories within the workspace. Reload the VS Code
+window after changing the setting.
+
 F12 resolves local definitions in the current file before matching shared files
 by filename. Nested local scopes are searched from the nearest scope outward.
 When multiple definitions remain possible, VS Code receives all candidate

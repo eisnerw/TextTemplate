@@ -13,6 +13,17 @@
   "activationEvents": ["onLanguage:texttemplate"],
   "main": "./dist/extension.js",
   "contributes": {
+    "configuration": {
+      "title": "TextTemplate",
+      "properties": {
+        "texttemplate.root": {
+          "type": "string",
+          "default": "",
+          "scope": "window",
+          "description": "Directory containing templates/ and subtemplates/. Use an absolute path or a path relative to the workspace root (the first folder in a multi-root workspace). Leave blank for automatic discovery. Reload the window after changing this setting."
+        }
+      }
+    },
     "languages": [
       {
         "id": "texttemplate",
@@ -38,7 +49,7 @@
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
     "package": "npm run compile:server && npm run check-types && npm run lint && node esbuild.js --production",
     "package:vsix": "vsce package --allow-missing-repository --skip-license",
-    "test:server": "npm run compile:server && node tests/language-server-smoke.mjs",
+    "test:server": "npm run compile:server && node tests/language-server-smoke.mjs && node tests/language-server-smoke.mjs --configured-root",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
