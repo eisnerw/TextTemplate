@@ -6,4 +6,4 @@
 Subtemplates:
 
 {#formatPet:[a {type} named {name}]}
-{#anded:[{$0.Join(', ',' and ')}]}
+{#anded:[{$0.test(', ',' and ')}]}

@@ -54,10 +54,10 @@
       ]
     },
     "method": {
-      "match": "(\\.)([#@]?[A-Za-z_][A-Za-z0-9_]*)(?=\\()",
+      "match": "(\\.)(?:(#[A-Za-z_][A-Za-z0-9_]*)|@?[A-Za-z_][A-Za-z0-9_]*)(?=\\()",
       "captures": {
         "1": { "name": "punctuation.accessor.dot.texttemplate" },
-        "2": { "name": "entity.name.function.texttemplate" }
+        "2": { "name": "entity.name.function.subtemplate.texttemplate" }
       }
     },
     "subtemplate": {

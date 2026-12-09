@@ -7,6 +7,8 @@ internal static class Program
     private static readonly SemaphoreSlim OutputLock = new(1, 1);
     private static readonly Dictionary<string, string> OpenDocuments = new(StringComparer.Ordinal);
     private static string? workspaceRoot;
+    private static string? extensionWorkspaceRoot;
+    private static readonly HashSet<string> ConfiguredMethods = new(StringComparer.Ordinal);
 
     private static async Task Main()
     {
@@ -62,7 +64,12 @@ internal static class Program
                         {
                             textDocumentSync = new { openClose = true, change = 1 },
                             definitionProvider = true,
-                            foldingRangeProvider = true
+                            foldingRangeProvider = true,
+                            semanticTokensProvider = new
+                            {
+                                legend = new { tokenTypes = new[] { "function" }, tokenModifiers = new[] { "defaultLibrary" } },
+                                full = true
+                            }
                         }
                     }
                 });
@@ -83,6 +90,9 @@ internal static class Program
                 break;
             case "textDocument/definition":
                 await DefinitionAsync(id, parameters, output);
+                break;
+            case "textDocument/semanticTokens/full":
+                await SemanticTokensAsync(id, parameters, output);
                 break;
             case "textDocument/foldingRange":
                 await FoldingRangeAsync(id, parameters, output);
@@ -119,9 +129,18 @@ internal static class Program
             workspaceRoot = FilePath(folders[0].GetProperty("uri").GetString());
         }
 
-        if (parameters.TryGetProperty("initializationOptions", out var options)
-            && options.ValueKind == JsonValueKind.Object
-            && options.TryGetProperty("templateRoot", out var root)
+        extensionWorkspaceRoot = workspaceRoot;
+        if (!parameters.TryGetProperty("initializationOptions", out var options)
+            || options.ValueKind != JsonValueKind.Object) return;
+
+        if (options.TryGetProperty("extensionMethods", out var methods) && methods.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var method in methods.EnumerateArray())
+                if (method.ValueKind == JsonValueKind.String && method.GetString() is { Length: > 0 } name)
+                    ConfiguredMethods.Add(name);
+        }
+
+        if (options.TryGetProperty("templateRoot", out var root)
             && root.ValueKind == JsonValueKind.String
             && root.GetString() is { } configuredRoot
             && !string.IsNullOrWhiteSpace(configuredRoot))
@@ -230,6 +249,57 @@ internal static class Program
         await SendAsync(output, new { jsonrpc = "2.0", id, result = ranges });
     }
 
+    private static async Task SemanticTokensAsync(JsonElement id, JsonElement parameters, Stream output)
+    {
+        string uri = parameters.GetProperty("textDocument").GetProperty("uri").GetString()!;
+        var data = new List<int>();
+        if (OpenDocuments.TryGetValue(uri, out string? text))
+        {
+            string? templateRoot = null;
+            bool shared = false;
+            if (FilePath(uri) is { } path && workspaceRoot is not null
+                && WorkspaceIndex.TryFindTemplateRoot(workspaceRoot, path, out string root, out string category))
+            {
+                templateRoot = root;
+                shared = category == "subtemplates";
+            }
+
+            try
+            {
+                var source = new SourceText(uri, text);
+                var tokens = new TemplateLexer(source, shared).Lex();
+                var extensions = ReadExtensionMethods(templateRoot);
+                int previousLine = 0;
+                int previousCharacter = 0;
+                foreach (var (name, span) in MethodNames.Calls(source, tokens))
+                {
+                    var kind = MethodNames.Classify(name, extensions);
+                    if (kind is not (MethodNames.Kind.Intrinsic or MethodNames.Kind.Extension)) continue;
+                    var start = PositionAtSource(text, span.Offset);
+                    var end = PositionAtSource(text, span.Offset + span.Length);
+                    if (start.Line != end.Line) continue;
+
+                    int deltaLine = start.Line - previousLine;
+                    int deltaStart = deltaLine == 0 ? start.Character - previousCharacter : start.Character;
+                    data.AddRange([deltaLine, deltaStart, end.Character - start.Character, 0,
+                        kind == MethodNames.Kind.Intrinsic ? 1 : 0]);
+                    previousLine = start.Line;
+                    previousCharacter = start.Character;
+                }
+            }
+            catch (SyntaxException)
+            {
+                // Keep the lexical coloring while the buffer cannot be tokenized.
+            }
+        }
+
+        await SendAsync(output, new { jsonrpc = "2.0", id, result = new { data } });
+    }
+
+    private static HashSet<string> ReadExtensionMethods(string? templateRoot) =>
+        MethodNames.ReadExtensions(ConfiguredMethods, extensionWorkspaceRoot, templateRoot,
+            templateRoot is null ? null : Path.GetDirectoryName(templateRoot));
+
     private static object[] FoldingRanges(SourceText source, SyntaxNode tree)
     {
         var ranges = new List<object>();
@@ -319,11 +389,18 @@ internal static class Program
             var source = new SourceText(sourceName, text);
             var parser = new TemplateParser(source, sharedTemplate);
             var tree = parser.Parse(sharedTemplate);
+            var extensions = ReadExtensionMethods(templateRoot);
+            foreach (var (name, span) in MethodNames.Calls(source, parser.AllTokens))
+            {
+                if (MethodNames.Classify(name, extensions) == MethodNames.Kind.Unknown)
+                    diagnostics.Add(ToLspDiagnostic($"Unknown TextTemplate method '{name}'.", span, text));
+            }
+
             if (templateRoot is not null && filePath is not null && workspaceRoot is not null)
             {
                 var index = new WorkspaceIndex(workspaceRoot, OpenDocuments);
                 foreach (var (name, span) in index.FindUnresolvedReferences(
-                    templateRoot, uri, filePath, category, source, tree, parser.AllTokens))
+                    templateRoot, uri, filePath, category, source, tree, parser.AllTokens, extensions))
                 {
                     diagnostics.Add(ToLspDiagnostic($"Subtemplate '#{name}' was not found.", span, text));
                 }

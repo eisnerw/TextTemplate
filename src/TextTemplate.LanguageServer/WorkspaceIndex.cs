@@ -10,7 +10,7 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
     private sealed record SourceDocument(string Uri, string Category, SourceText Source, SyntaxNode Tree,
         IReadOnlyList<SyntaxToken> Tokens);
     private sealed record Definition(string Name, string Uri, SourceSpan Span, Scope? Scope, bool SharedFile);
-    private sealed record Reference(string Name, SourceSpan Span, Scope Scope);
+    private sealed record Reference(string Name, SourceSpan Span, Scope Scope, bool IsMethod = false);
 
     internal object[] FindDefinitions(string documentUri, string text, int line, int character)
     {
@@ -60,12 +60,14 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
 
     internal IEnumerable<(string Name, SourceSpan Span)> FindUnresolvedReferences(
         string templateRoot, string uri, string path, string category, SourceText source,
-        SyntaxNode tree, IReadOnlyList<SyntaxToken> tokens)
+        SyntaxNode tree, IReadOnlyList<SyntaxToken> tokens, IReadOnlySet<string> extensionMethods)
     {
         var references = new List<Reference>();
         var definitions = new List<Definition>();
         CollectSymbols(new(uri, category, source, tree, tokens), new Scope(null), references, definitions);
-        var unresolved = references.Where(reference => FindMatches(reference, definitions).Count == 0).ToList();
+        var unresolved = references.Where(reference =>
+            !(reference.IsMethod && extensionMethods.Contains("#" + reference.Name))
+            && FindMatches(reference, definitions).Count == 0).ToList();
         if (unresolved.Count == 0) yield break;
 
         var sources = ReadWorkspaceSources(templateRoot, uri, path, category, source.Original);
@@ -194,7 +196,7 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
                     && token.Span.Offset < node.Span.Offset + node.Span.Length
                     && token.Text.StartsWith("." + callName + "(", StringComparison.Ordinal));
                 if (methodToken is not null)
-                    references.Add(new(callName[1..], methodToken.Span, scope));
+                    references.Add(new(callName[1..], methodToken.Span, scope, IsMethod: true));
             }
 
             if (node.Kind == SyntaxKind.Call && node.Value == "@Include")

@@ -38,12 +38,33 @@ When multiple definitions remain possible, VS Code receives all candidate
 locations rather than an arbitrary choice. Open buffers override on-disk text
 for navigation. This initial index is built when F12 is requested.
 
-Unresolved references do not yet produce diagnostics. The index is a foundation
-for that check, but dynamic includes and runtime-loaded resources require extra
-handling. Method names, including built-ins and registered extensions, are not
-yet semantically validated or distinguished by color. Coloring is a lightweight
-TextMate grammar. Completions, runtime-value hovers, rendering, and generated-C#
-source mapping are not included.
+### Method highlighting and diagnostics
+
+Recognized calls such as `.Replace(...)`, `.Matches(...)`, `.Case(...)`,
+`.ToLower()`, and `.Compose()` receive built-in function highlighting. Extension
+calls receive function highlighting. Exact colors depend on the active theme.
+Method names are case sensitive. Unknown names get an error under the method
+name, so `.Match(...)` and `.tolower()` are flagged. Calls of the form
+`.#name(...)` use subtemplate lookup unless an extension registers that name.
+
+The server reads literal `AddMethod("name", ...)` calls in
+`TemplateExtensionRegistration.Configure` in `Extensions/ExtensionRegistration.cs`.
+It looks in the workspace folder, the detected template root, and that root's
+parent. It reads the C# source without compiling or executing it. Extension
+source edits are picked up the next time a template is checked or recolored.
+
+For registrations in other locations, registrations that use computed names, or
+calls that add a method through a helper, list the exact template names in
+`.vscode/settings.json` and reload the window:
+
+```json
+{
+  "texttemplate.extensionMethods": ["Surround", "#FormatItem"]
+}
+```
+
+Completions, runtime-value hovers, rendering, and generated-C# source mapping
+are outside the scope of the extension.
 
 ## Requirements
 
@@ -99,7 +120,8 @@ publisher before publishing to the Visual Studio Marketplace.
 ## MVP boundary
 
 The language server supports initialization, full-document synchronization,
-syntax diagnostics, clearing diagnostics when a document closes, F12 definition
+syntax and method diagnostics, semantic method coloring, clearing diagnostics when
+a document closes, F12 definition
 requests, and parser-based folding ranges for multiline sections, definitions,
 and inline templates. It does not execute templates. A later Preview command can
 invoke generation and run the generated C# separately from this editor-language

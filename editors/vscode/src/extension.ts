@@ -24,6 +24,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		run: { command: 'dotnet', args: [serverModule], transport: TransportKind.stdio },
 		debug: { command: 'dotnet', args: [serverModule], transport: TransportKind.stdio }
 	};
+	const configuration = vscode.workspace.getConfiguration('texttemplate');
 	const clientOptions: LanguageClientOptions = {
 		outputChannel,
 		middleware: {
@@ -32,7 +33,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 				return next(document, position, token);
 			}
 		},
-		initializationOptions: { templateRoot: vscode.workspace.getConfiguration('texttemplate').get<string>('root', '') },
+		initializationOptions: {
+			templateRoot: configuration.get<string>('root', ''),
+			extensionMethods: configuration.get<string[]>('extensionMethods', [])
+		},
 		documentSelector: [
 			{ scheme: 'file', language: 'texttemplate' },
 			{ scheme: 'untitled', language: 'texttemplate' }

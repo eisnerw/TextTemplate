@@ -15,6 +15,19 @@ await mkdir(openedFolder, { recursive: true });
 await mkdir(path.join(templateRoot, 'templates'), { recursive: true });
 await mkdir(path.join(templateRoot, 'subtemplates'), { recursive: true });
 await writeFile(path.join(templateRoot, 'subtemplates', 'sharedPet.template'), '[Shared pet]');
+await mkdir(path.join(openedFolder, 'Extensions'));
+await writeFile(path.join(openedFolder, 'Extensions', 'ExtensionRegistration.cs'), `
+public static partial class TemplateExtensionRegistration
+{
+    static partial void Configure(TemplateExtensions extensions)
+    {
+        // extensions.AddMethod("CommentedOut", Invoke);
+        extensions.AddMethod(@"Registered", Invoke)
+            .AddMethod(method: Invoke, name: "#ExtensionSubtemplate")
+            .AddValueFunction("ValueOnly", Lookup);
+    }
+}
+`);
 const processHandle = spawn('dotnet', [serverPath], { stdio: ['pipe', 'pipe', 'pipe'] });
 let stdout = Buffer.alloc(0);
 let stderr = '';
@@ -80,7 +93,10 @@ try {
 		jsonrpc: '2.0', id: 1, method: 'initialize',
 		params: {
 			rootUri: pathToFileURL(openedFolder).href,
-			initializationOptions: { templateRoot: configuredRoot ? path.relative(openedFolder, templateRoot) : '' }
+			initializationOptions: {
+				templateRoot: configuredRoot ? path.relative(openedFolder, templateRoot) : '',
+				extensionMethods: ['FromSettings']
+			}
 		}
 	});
 	const initialized = await nextMessage();
@@ -166,6 +182,54 @@ try {
 	assert.ok(foldingResult.result.some(range => range.startLine === 0 && range.endLine === 6));
 	assert.ok(foldingResult.result.some(range => range.startLine === 2 && range.endLine === 6));
 	assert.ok(foldingResult.result.some(range => range.startLine === 2 && range.endLine === 5));
+
+	const methodLines = [
+		'😀 literal .Ignored() {name.Replace("a", "b").ToLower()}',
+		'\t{name.Registered().FromSettings().#ExtensionSubtemplate()} {name.#sharedPet()}',
+		'{name.Matches(/.RegexText()/)} {name.Match(/a/)} {name.tolower()}',
+		'{name.CommentedOut()} {name.ValueOnly()} {"literal .StringText()"}',
+		'{[Hi].@MissingValue("")}'
+	];
+	send({
+		jsonrpc: '2.0',
+		method: 'textDocument/didChange',
+		params: { textDocument: { uri: documentUri, version: 4 }, contentChanges: [{ text: methodLines.join('\r\n') }] }
+	});
+	const methodDiagnostics = await nextMessage();
+	assert.equal(methodDiagnostics.method, 'textDocument/publishDiagnostics');
+	assert.deepEqual(methodDiagnostics.params.diagnostics.map(({ severity, message, range }) => {
+		assert.equal(severity, 1);
+		assert.equal(range.end.line, range.start.line);
+		return [message, methodLines[range.start.line].slice(range.start.character, range.end.character)];
+	}), ['Match', 'tolower', 'CommentedOut', 'ValueOnly'].map(name => [`Unknown TextTemplate method '${name}'.`, name]));
+
+	send({
+		jsonrpc: '2.0',
+		id: 6,
+		method: 'textDocument/semanticTokens/full',
+		params: { textDocument: { uri: documentUri } }
+	});
+	const methodTokens = await nextMessage();
+	assert.equal(methodTokens.id, 6);
+	assert.deepEqual(initialized.result.capabilities.semanticTokensProvider, {
+		legend: { tokenTypes: ['function'], tokenModifiers: ['defaultLibrary'] },
+		full: true
+	});
+	const decoded = [];
+	let line = 0;
+	let start = 0;
+	const data = methodTokens.result.data;
+	for (let index = 0; index < data.length; index += 5) {
+		const [deltaLine, deltaStart, length, type, modifiers] = data.slice(index, index + 5);
+		line += deltaLine;
+		start = deltaLine === 0 ? start + deltaStart : deltaStart;
+		assert.equal(type, 0);
+		decoded.push([methodLines[line].slice(start, start + length), modifiers]);
+	}
+	assert.deepEqual(decoded, [
+		['Replace', 1], ['ToLower', 1], ['Registered', 0], ['FromSettings', 0],
+		['#ExtensionSubtemplate', 0], ['Matches', 1], ['@MissingValue', 1]
+	]);
 
 	send({ jsonrpc: '2.0', id: 2, method: 'shutdown', params: null });
 	assert.equal((await nextMessage()).id, 2);

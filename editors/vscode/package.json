@@ -19,9 +19,30 @@
         "title": "TextTemplate: Show Language Server Output"
       }
     ],
+    "configurationDefaults": {
+      "[texttemplate]": {
+        "editor.semanticHighlighting.enabled": true
+      }
+    },
+    "semanticTokenScopes": [
+      {
+        "language": "texttemplate",
+        "scopes": {
+          "function.defaultLibrary": ["support.function.texttemplate"],
+          "function": ["entity.name.function.texttemplate"]
+        }
+      }
+    ],
     "configuration": {
       "title": "TextTemplate",
       "properties": {
+        "texttemplate.extensionMethods": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "scope": "window",
+          "description": "Additional case-sensitive template method names registered by C# extensions. Reload the window after changing this setting."
+        },
         "texttemplate.root": {
           "type": "string",
           "default": "",
