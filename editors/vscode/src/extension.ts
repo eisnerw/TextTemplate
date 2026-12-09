@@ -6,8 +6,16 @@ import { LanguageClient, TransportKind, type LanguageClientOptions, type ServerO
 let client: LanguageClient | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+	const outputChannel = vscode.window.createOutputChannel('TextTemplate Language Server');
+	context.subscriptions.push(
+		outputChannel,
+		vscode.commands.registerCommand('texttemplate.showLanguageServerOutput', () => outputChannel.show())
+	);
+	outputChannel.appendLine('TextTemplate extension activated. Starting the language server.');
+
 	const serverModule = context.asAbsolutePath(path.join('server', 'dist', 'TextTemplate.LanguageServer.dll'));
 	if (!fs.existsSync(serverModule)) {
+		outputChannel.appendLine(`Language server DLL was not found at ${serverModule}`);
 		void vscode.window.showErrorMessage('TextTemplate language server is not built. Run "npm run compile" in the extension folder.');
 		return;
 	}
@@ -17,6 +25,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		debug: { command: 'dotnet', args: [serverModule], transport: TransportKind.stdio }
 	};
 	const clientOptions: LanguageClientOptions = {
+		outputChannel,
+		middleware: {
+			provideDefinition(document, position, token, next) {
+				outputChannel.appendLine(`Go to Definition requested for ${document.uri.toString()} at line ${position.line + 1}, column ${position.character + 1}.`);
+				return next(document, position, token);
+			}
+		},
 		initializationOptions: { templateRoot: vscode.workspace.getConfiguration('texttemplate').get<string>('root', '') },
 		documentSelector: [
 			{ scheme: 'file', language: 'texttemplate' },
@@ -27,6 +42,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 	client = new LanguageClient('texttemplate', 'TextTemplate Language Server', serverOptions, clientOptions);
 	context.subscriptions.push(client);
 	await client.start();
+	outputChannel.appendLine('TextTemplate language server initialized.');
 }
 
 export async function deactivate(): Promise<void> {

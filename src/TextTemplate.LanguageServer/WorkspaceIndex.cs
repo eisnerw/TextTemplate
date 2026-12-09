@@ -38,7 +38,11 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
         CollectSymbols(current, new Scope(null), references, definitions);
         Reference? reference = references.FirstOrDefault(candidate =>
             offset >= candidate.Span.Offset && offset <= candidate.Span.Offset + candidate.Span.Length);
-        if (reference is null) return [];
+        if (reference is null)
+        {
+            Console.Error.WriteLine($"Definition lookup found no subtemplate reference at line {line + 1}, column {character + 1} in '{documentPath}'.");
+            return [];
+        }
 
         var sources = ReadWorkspaceSources(templateRoot, documentUri, documentPath, currentCategory, text);
         foreach (SourceDocument source in sources)

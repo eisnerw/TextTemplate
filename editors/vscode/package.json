@@ -3,7 +3,7 @@
   "displayName": "TextTemplate",
   "publisher": "texttemplate",
   "description": "Language support and diagnostics for TextTemplate templates.",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -13,6 +13,12 @@
   "activationEvents": ["onLanguage:texttemplate"],
   "main": "./dist/extension.js",
   "contributes": {
+    "commands": [
+      {
+        "command": "texttemplate.showLanguageServerOutput",
+        "title": "TextTemplate: Show Language Server Output"
+      }
+    ],
     "configuration": {
       "title": "TextTemplate",
       "properties": {
