@@ -178,6 +178,7 @@ internal static class Program
         string text = changes[changes.GetArrayLength() - 1].GetProperty("text").GetString() ?? "";
         OpenDocuments[uri] = text;
         await PublishDiagnosticsAsync(uri, text, output);
+        await RefreshRelatedDiagnosticsAsync(uri, output);
     }
 
     private static async Task CloseDocumentAsync(JsonElement parameters, Stream output)
@@ -190,6 +191,23 @@ internal static class Program
             method = "textDocument/publishDiagnostics",
             @params = new { uri, diagnostics = Array.Empty<object>() }
         });
+        await RefreshRelatedDiagnosticsAsync(uri, output);
+    }
+
+    private static async Task RefreshRelatedDiagnosticsAsync(string changedUri, Stream output)
+    {
+        if (workspaceRoot is null || FilePath(changedUri) is not { } changedPath
+            || !WorkspaceIndex.TryFindTemplateRoot(workspaceRoot, changedPath, out string changedRoot, out string changedCategory))
+            return;
+
+        foreach (var (uri, text) in OpenDocuments)
+        {
+            if (uri != changedUri && FilePath(uri) is { } path
+                && WorkspaceIndex.TryFindTemplateRoot(changedRoot, path, out string root, out string category)
+                && Path.GetRelativePath(changedRoot, root) == "."
+                && (changedCategory == "subtemplates" || category == "subtemplates"))
+                await PublishDiagnosticsAsync(uri, text, output);
+        }
     }
 
     private static async Task DefinitionAsync(JsonElement id, JsonElement parameters, Stream output)
@@ -204,7 +222,9 @@ internal static class Program
         {
             JsonElement position = parameters.GetProperty("position");
             locations = new WorkspaceIndex(workspaceRoot, OpenDocuments).FindDefinitions(
-                uri, text, position.GetProperty("line").GetInt32(), position.GetProperty("character").GetInt32());
+                uri, text, position.GetProperty("line").GetInt32(), position.GetProperty("character").GetInt32(),
+                ReadExtensionMethods(path is not null && WorkspaceIndex.TryFindTemplateRoot(workspaceRoot, path, out string root, out _)
+                    ? root : null));
         }
         else
         {

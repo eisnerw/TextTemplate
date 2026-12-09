@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +15,11 @@ await mkdir(openedFolder, { recursive: true });
 await mkdir(path.join(templateRoot, 'templates'), { recursive: true });
 await mkdir(path.join(templateRoot, 'subtemplates'), { recursive: true });
 await writeFile(path.join(templateRoot, 'subtemplates', 'sharedPet.template'), '[Shared pet]');
+const repositoryReference = path.resolve(extensionRoot, '../../reference');
+for (const name of ['templates/simplelist.template', 'subtemplates/doInclude.template', 'subtemplates/xformatPet.template']) {
+	await copyFile(path.join(repositoryReference, name), path.join(templateRoot, name));
+}
+
 await mkdir(path.join(openedFolder, 'Extensions'));
 await writeFile(path.join(openedFolder, 'Extensions', 'ExtensionRegistration.cs'), `
 public static partial class TemplateExtensionRegistration
@@ -230,6 +235,76 @@ try {
 		['Replace', 1], ['ToLower', 1], ['Registered', 0], ['FromSettings', 0],
 		['#ExtensionSubtemplate', 0], ['Matches', 1], ['@MissingValue', 1]
 	]);
+
+	// Exercise the real include pack and the shared template that uses its export.
+	const packUri = pathToFileURL(path.join(templateRoot, 'subtemplates', 'doInclude.template')).href;
+	const dependentUri = pathToFileURL(path.join(templateRoot, 'subtemplates', 'xformatPet.template')).href;
+	const pack = await readFile(path.join(templateRoot, 'subtemplates', 'doInclude.template'), 'utf8');
+	async function openTemplate(uri, text) {
+		send({
+			jsonrpc: '2.0', method: 'textDocument/didOpen',
+			params: { textDocument: { uri, languageId: 'texttemplate', version: 1, text } }
+		});
+		const result = await nextMessage();
+		assert.equal(result.params.uri, uri);
+		return result.params.diagnostics;
+	}
+
+	async function goToDefinition(uri, line, character) {
+		send({
+			jsonrpc: '2.0', id: 7, method: 'textDocument/definition',
+			params: { textDocument: { uri }, position: { line, character } }
+		});
+		const response = await nextMessage();
+		assert.equal(response.id, 7);
+		return response.result;
+	}
+
+	assert.deepEqual(await openTemplate(packUri, pack), []);
+	assert.deepEqual(await goToDefinition(packUri, 2, 2), []);
+	const dependent = await readFile(path.join(templateRoot, 'subtemplates', 'xformatPet.template'), 'utf8');
+	assert.deepEqual(await openTemplate(dependentUri, dependent), []);
+	const exportLocation = [{
+		uri: packUri,
+		range: { start: { line: 2, character: 1 }, end: { line: 2, character: 3 } }
+	}];
+	assert.deepEqual(await goToDefinition(dependentUri, 0, dependent.indexOf('#a') + 1), exportLocation);
+
+	const includeUse = "{[{#a}].@Include('#doInclude')} {#a} {#missing}";
+	const scopeUri = pathToFileURL(path.join(templateRoot, 'templates', 'scope.template')).href;
+	const scopeDiagnostics = await openTemplate(scopeUri, includeUse);
+	assert.deepEqual(scopeDiagnostics.map(({ message }) => message), [
+		"Subtemplate '#a' was not found.", "Subtemplate '#missing' was not found."
+	]);
+	assert.deepEqual(await goToDefinition(scopeUri, 0, includeUse.indexOf('#a') + 1), exportLocation);
+	const includeLocation = await goToDefinition(scopeUri, 0, includeUse.indexOf('#doInclude') + 1);
+	assert.equal(includeLocation[0].uri, packUri);
+	assert.deepEqual(await goToDefinition(scopeUri, 0, includeUse.lastIndexOf('#a') + 1), []);
+
+	const shadow = "{[{#a}].@Include('#localPack')} {#a}\nSubtemplates:\n{#a:[Outer]}\n{#localPack:[\nSubtemplates:\n{#a:[Inner]}\n]}";
+	const shadowUri = pathToFileURL(path.join(templateRoot, 'templates', 'shadow.template')).href;
+	assert.deepEqual(await openTemplate(shadowUri, shadow), []);
+	assert.equal((await goToDefinition(shadowUri, 0, shadow.indexOf('#a') + 1))[0].range.start.line, 5);
+	assert.equal((await goToDefinition(shadowUri, 0, shadow.split('\n')[0].lastIndexOf('#a') + 1))[0].range.start.line, 2);
+
+	const simpleListUri = pathToFileURL(path.join(templateRoot, 'templates', 'simplelist.template')).href;
+	const simpleList = await readFile(path.join(templateRoot, 'templates', 'simplelist.template'), 'utf8');
+	assert.deepEqual(await openTemplate(simpleListUri, simpleList), []);
+
+	for (const updatedPack of [pack.replace('#a:', '#renamed:'), pack]) {
+		send({
+			jsonrpc: '2.0', method: 'textDocument/didChange',
+			params: { textDocument: { uri: packUri }, contentChanges: [{ text: updatedPack }] }
+		});
+		const refreshed = new Map();
+		for (let index = 0; index < 6; index++) {
+			const result = await nextMessage();
+			assert.equal(result.method, 'textDocument/publishDiagnostics');
+			refreshed.set(result.params.uri, result.params.diagnostics.map(({ message }) => message));
+		}
+		assert.deepEqual(refreshed.get(packUri), []);
+		assert.deepEqual(refreshed.get(dependentUri), updatedPack === pack ? [] : ["Subtemplate '#a' was not found."]);
+	}
 
 	send({ jsonrpc: '2.0', id: 2, method: 'shutdown', params: null });
 	assert.equal((await nextMessage()).id, 2);

@@ -5,14 +5,20 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
     private sealed class Scope(Scope? parent)
     {
         internal Scope? Parent { get; } = parent;
+        internal List<Definition> Definitions { get; } = [];
+        internal HashSet<Scope> Callers { get; } = [];
+        internal Reference? Include { get; init; }
     }
 
     private sealed record SourceDocument(string Uri, string Category, SourceText Source, SyntaxNode Tree,
         IReadOnlyList<SyntaxToken> Tokens);
-    private sealed record Definition(string Name, string Uri, SourceSpan Span, Scope? Scope, bool SharedFile);
-    private sealed record Reference(string Name, SourceSpan Span, Scope Scope, bool IsMethod = false);
+    private sealed record Definition(string Name, SourceDocument Source, SourceSpan Span, Scope Body)
+    {
+        internal Scope? ExportScope { get; set; }
+    }
+    private sealed record Reference(string Name, SourceSpan Span, Scope Scope);
 
-    internal object[] FindDefinitions(string documentUri, string text, int line, int character)
+    internal object[] FindDefinitions(string documentUri, string text, int line, int character, IReadOnlySet<string> extensionMethods)
     {
         string? documentPath = FilePath(documentUri);
         if (documentPath is null)
@@ -33,9 +39,8 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
             return [];
         }
         int offset = OffsetAt(text, line, character);
-        var references = new List<Reference>();
-        var definitions = new List<Definition>();
-        CollectSymbols(current, new Scope(null), references, definitions);
+        var index = BuildIndex(templateRoot, current, documentPath, extensionMethods);
+        var references = index.References;
         Reference? reference = references.FirstOrDefault(candidate =>
             offset >= candidate.Span.Offset && offset <= candidate.Span.Offset + candidate.Span.Length);
         if (reference is null)
@@ -44,96 +49,67 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
             return [];
         }
 
-        var sources = ReadWorkspaceSources(templateRoot, documentUri, documentPath, currentCategory, text);
-        AddSharedDefinitions(sources, documentUri, definitions);
-        var matches = FindMatches(reference, definitions);
-
+        var matches = index.FindMatches(reference);
         if (matches.Count == 0)
             Console.Error.WriteLine($"Definition lookup found no match for '#{reference.Name}' in '{documentPath}' under template root '{templateRoot}'.");
 
-        return matches
-            .Select(definition => ToLocation(definition, sources, current))
-            .Where(location => location is not null)
-            .Cast<object>()
-            .ToArray();
+        return matches.Select(ToLocation).ToArray();
     }
 
     internal IEnumerable<(string Name, SourceSpan Span)> FindUnresolvedReferences(
         string templateRoot, string uri, string path, string category, SourceText source,
         SyntaxNode tree, IReadOnlyList<SyntaxToken> tokens, IReadOnlySet<string> extensionMethods)
     {
-        var references = new List<Reference>();
-        var definitions = new List<Definition>();
-        CollectSymbols(new(uri, category, source, tree, tokens), new Scope(null), references, definitions);
-        var unresolved = references.Where(reference =>
-            !(reference.IsMethod && extensionMethods.Contains("#" + reference.Name))
-            && FindMatches(reference, definitions).Count == 0).ToList();
-        if (unresolved.Count == 0) yield break;
-
-        var sources = ReadWorkspaceSources(templateRoot, uri, path, category, source.Original);
-        AddSharedDefinitions(sources, uri, definitions);
-        foreach (Reference reference in unresolved)
-        {
-            if (FindMatches(reference, definitions).Count == 0)
+        var current = new SourceDocument(uri, category, source, tree, tokens);
+        var index = BuildIndex(templateRoot, current, path, extensionMethods);
+        foreach (Reference reference in index.References)
+            if (index.FindMatches(reference).Count == 0)
                 yield return (reference.Name, reference.Span);
-        }
     }
 
-    private static void AddSharedDefinitions(IReadOnlyList<SourceDocument> sources, string documentUri,
-        List<Definition> definitions)
+    private SymbolIndex BuildIndex(string templateRoot, SourceDocument current, string currentPath,
+        IReadOnlySet<string> extensionMethods)
     {
-        foreach (SourceDocument source in sources)
-        {
-            if (source.Uri == documentUri) continue;
-            var sourceDefinitions = new List<Definition>();
-            CollectSymbols(source, new Scope(null), new List<Reference>(), sourceDefinitions);
-            definitions.AddRange(sourceDefinitions.Where(definition => definition.SharedFile));
-        }
+        var index = new SymbolIndex(extensionMethods);
+        index.References.AddRange(index.Collect(current));
+        if (index.References.Count == 0) return index;
+
+        var references = new List<Reference>(index.References);
+        foreach (SourceDocument source in ReadWorkspaceSources(templateRoot, currentPath, current.Category == "subtemplates"))
+            references.AddRange(index.Collect(source));
+        index.ConnectCallers(references);
+        return index;
     }
 
-    private static List<Definition> FindMatches(Reference reference, List<Definition> definitions)
-    {
-        for (Scope? scope = reference.Scope; scope is not null; scope = scope.Parent)
-        {
-            var localMatches = definitions.Where(definition =>
-                !definition.SharedFile
-                && ReferenceEquals(definition.Scope, scope)
-                && definition.Name == reference.Name).ToList();
-            if (localMatches.Count > 0) return localMatches;
-        }
-
-        return definitions.Where(definition => definition.SharedFile && definition.Name == reference.Name).ToList();
-    }
-
-    private List<SourceDocument> ReadWorkspaceSources(string templateRoot, string currentUri, string currentPath, string currentCategory, string currentText)
+    private IEnumerable<SourceDocument> ReadWorkspaceSources(string templateRoot, string currentPath, bool includeTemplates)
     {
         var texts = new Dictionary<string, (string Uri, string Category, string Text)>(PathComparer());
-        string directory = Path.Combine(templateRoot, "subtemplates");
-        if (Directory.Exists(directory))
+        string[] categories = includeTemplates ? ["subtemplates", "templates"] : ["subtemplates"];
+        foreach (string category in categories)
         {
+            string directory = Path.Combine(templateRoot, category);
+            if (!Directory.Exists(directory)) continue;
             foreach (string file in Directory.EnumerateFiles(directory, "*.template", SearchOption.AllDirectories))
             {
-                string fullPath = Path.GetFullPath(file);
-                string uri = new Uri(fullPath).AbsoluteUri;
-                string fileText = File.ReadAllText(fullPath);
-                texts[fullPath] = (uri, "subtemplates", fileText);
+                string path = Path.GetFullPath(file);
+                if (PathComparer().Equals(path, currentPath)) continue;
+                string uri = new Uri(path).AbsoluteUri;
+                texts[path] = (uri, category, File.ReadAllText(path));
             }
         }
 
         foreach ((string openUri, string openText) in openDocuments)
         {
             string? path = FilePath(openUri);
-            if (path is null || !TryFindTemplateRoot(templateRoot, path, out string openRoot, out string category)
-                || category != "subtemplates" || !PathComparer().Equals(openRoot, templateRoot)) continue;
+            if (path is null || PathComparer().Equals(path, currentPath)
+                || !TryFindTemplateRoot(templateRoot, path, out string openRoot, out string category)
+                || !categories.Contains(category) || !PathComparer().Equals(openRoot, templateRoot)) continue;
             texts[Path.GetFullPath(path)] = (openUri, category, openText);
         }
 
-        texts[Path.GetFullPath(currentPath)] = (currentUri, currentCategory, currentText);
-        return texts
-            .Select(entry => Parse(templateRoot, entry.Value.Uri, entry.Key, entry.Value.Category, entry.Value.Text))
-            .Where(source => source is not null)
-            .Cast<SourceDocument>()
-            .ToList();
+        foreach (var (path, document) in texts)
+            if (Parse(templateRoot, document.Uri, path, document.Category, document.Text) is { } source)
+                yield return source;
     }
 
     private static SourceDocument? Parse(string templateRoot, string uri, string path, string category, string text)
@@ -152,82 +128,198 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
         }
     }
 
-    private static void CollectSymbols(SourceDocument source, Scope rootScope,
-        List<Reference> references, List<Definition> definitions)
+    private sealed class SymbolIndex(IReadOnlySet<string> extensionMethods)
     {
-        if (source.Category == "subtemplates")
+        internal List<Reference> References { get; } = [];
+        private readonly List<Definition> shared = [];
+
+        internal IReadOnlyList<Definition> FindMatches(Reference reference)
         {
-            string? path = FilePath(source.Uri);
-            if (path is not null)
+            var matches = FindScoped(reference.Name, reference.Scope, []);
+            return matches.Count != 0 ? matches : shared.Where(definition => definition.Name == reference.Name).ToArray();
+        }
+
+        private IReadOnlyList<Definition> FindScoped(string name, Scope start, HashSet<(Scope, string)> active)
+        {
+            if (!active.Add((start, name))) return [];
+            try
             {
-                string name = Path.GetFileNameWithoutExtension(path);
-                definitions.Add(new(name, source.Uri, source.Source.OriginalSpan(0, source.Source.Original.Length), null, true));
+                for (Scope? scope = start; scope is not null; scope = scope.Parent)
+                {
+                    var matches = FindInScope(name, scope, active);
+                    if (matches.Count != 0) return matches;
+                    matches = scope.Callers.SelectMany(caller => FindScoped(name, caller, active)).Distinct().ToArray();
+                    if (matches.Count != 0) return matches;
+                }
+
+                return [];
+            }
+            finally
+            {
+                active.Remove((start, name));
             }
         }
 
-        Visit(source.Tree, rootScope);
-
-        void Visit(SyntaxNode node, Scope scope)
+        private IReadOnlyList<Definition> FindInScope(string name, Scope scope, HashSet<(Scope, string)> active)
         {
-            if (node.Kind == SyntaxKind.SubtemplateSection)
+            var local = scope.Definitions.Where(definition => definition.Name == name).ToArray();
+            if (local.Length != 0 || scope.Include is not { } include) return local;
+
+            var targets = FindScoped(include.Name, include.Scope, active);
+            if (targets.Count == 0) targets = shared.Where(definition => definition.Name == include.Name).ToArray();
+            var exports = new List<Definition>();
+            foreach (Definition target in targets)
             {
-                foreach (SyntaxNode child in node.Children)
+                for (Scope? exported = target.ExportScope; exported is not null && exported != target.Body; exported = exported.Parent)
                 {
-                    if (child.Kind == SyntaxKind.Context && child.Value == "explicit"
-                        && child.Children.Count > 1 && child.Children[0].Kind == SyntaxKind.NamedSubtemplate)
+                    if (!active.Add((exported, name))) break;
+                    IReadOnlyList<Definition> matches;
+                    try { matches = FindInScope(name, exported, active); }
+                    finally { active.Remove((exported, name)); }
+                    if (matches.Count == 0) continue;
+                    exports.AddRange(matches);
+                    break;
+                }
+            }
+
+            return exports.Distinct().ToArray();
+        }
+
+        internal void ConnectCallers(IReadOnlyList<Reference> references)
+        {
+            // A shared or local definition can inherit imports from its callers. Iterate
+            // until calls enabled by those imports have also supplied their scopes.
+            bool changed;
+            do
+            {
+                changed = false;
+                foreach (Reference reference in references)
+                    foreach (Definition target in FindMatches(reference))
+                        changed |= target.Body.Callers.Add(reference.Scope);
+            }
+            while (changed);
+        }
+
+        internal List<Reference> Collect(SourceDocument source)
+        {
+            var references = new List<Reference>();
+            var root = new Scope(null);
+            if (source.Category == "subtemplates" && FilePath(source.Uri) is { } path)
+            {
+                var definition = new Definition(Path.GetFileNameWithoutExtension(path), source, source.Tree.Span, root);
+                shared.Add(definition);
+                definition.ExportScope = Visit(source.Tree.Children[0], root);
+            }
+            else Visit(source.Tree, root);
+            return references;
+
+            static bool IsDefinition(SyntaxNode node) =>
+                node.Kind == SyntaxKind.Context && node.Value == "explicit"
+                && node.Children[0].Kind == SyntaxKind.NamedSubtemplate;
+
+            void AddDefinitions(IEnumerable<SyntaxNode> nodes, Scope scope)
+            {
+                foreach (SyntaxNode node in nodes)
+                {
+                    if (IsDefinition(node))
                     {
-                        definitions.Add(new(child.Children[0].Value!, source.Uri, child.Children[0].Span, scope, false));
-                        var childScope = new Scope(scope);
-                        foreach (SyntaxNode body in child.Children.Skip(1)) Visit(body, childScope);
+                        var name = node.Children[0];
+                        var definition = new Definition(name.Value!, source, name.Span, new Scope(scope));
+                        scope.Definitions.Add(definition);
+                        definition.ExportScope = Visit(node.Children[1], definition.Body);
                     }
-                    else Visit(child, scope);
+                    else Visit(node, scope);
                 }
-                return;
             }
 
-            if (node.Kind == SyntaxKind.NamedSubtemplate)
-                references.Add(new(node.Value!, node.Span, scope));
-
-            if (node.Kind == SyntaxKind.Call && node.Value is { } callName && callName.StartsWith('#'))
+            Scope? Visit(SyntaxNode node, Scope scope)
             {
-                SyntaxToken? methodToken = source.Tokens.FirstOrDefault(token =>
-                    token.Kind == "METHODNAME"
-                    && token.Span.Offset >= node.Span.Offset
-                    && token.Span.Offset < node.Span.Offset + node.Span.Length
-                    && token.Text.StartsWith("." + callName + "(", StringComparison.Ordinal));
-                if (methodToken is not null)
-                    references.Add(new(callName[1..], methodToken.Span, scope, IsMethod: true));
-            }
-
-            if (node.Kind == SyntaxKind.Call && node.Value == "@Include")
-            {
-                foreach (SyntaxNode argument in node.Children.Skip(1).SelectMany(group => group.Children))
+                switch (node.Kind)
                 {
-                    if (argument.Kind != SyntaxKind.String || argument.Value is not { Length: > 2 } literal
-                        || literal[1] != '#') continue;
-                    SourceSpan span = source.Source.OriginalSpan(argument.Span.Offset + 1, literal.Length - 2);
-                    references.Add(new(literal[2..^1], span, scope));
+                    case SyntaxKind.SubtemplateSection:
+                        AddDefinitions(node.Children, scope);
+                        return null;
+                    case SyntaxKind.InlineTemplate:
+                        var body = new Scope(scope);
+                        // The frozen lexer can consume the newline after '['. Include
+                        // preprocessing treats an exposed leading marker as a section.
+                        if (node.Children.FirstOrDefault() is { Kind: SyntaxKind.Text, Value: "Subtemplates:" }
+                            && node.Children.Skip(1).All(child => IsDefinition(child)
+                                || child.Kind is SyntaxKind.Whitespace or SyntaxKind.NewLine))
+                            AddDefinitions(node.Children.Skip(1), body);
+                        else
+                            foreach (SyntaxNode child in node.Children) Visit(child, body);
+                        return body;
+                    case SyntaxKind.NamedSubtemplate:
+                        references.Add(new(node.Value!, node.Span, scope));
+                        return null;
+                    case SyntaxKind.Call:
+                        return VisitCalls(node, scope);
+                    default:
+                        foreach (SyntaxNode child in node.Children) Visit(child, scope);
+                        return null;
                 }
             }
 
-            foreach (SyntaxNode child in node.Children) Visit(child, scope);
+            Scope? VisitCalls(SyntaxNode receiver, Scope scope)
+            {
+                var calls = new Stack<SyntaxNode>();
+                while (receiver.Kind == SyntaxKind.Call)
+                {
+                    calls.Push(receiver);
+                    receiver = receiver.Children[0];
+                }
+
+                // Annotations run in source order before evaluating their template receiver.
+                if (receiver.Kind is SyntaxKind.InlineTemplate or SyntaxKind.NamedSubtemplate)
+                {
+                    foreach (SyntaxNode call in calls.Where(call => call.Value == "@Include"))
+                    {
+                        foreach (SyntaxNode argument in call.Children.Skip(1)) Visit(argument, scope);
+                        var args = call.Children.Skip(1).SelectMany(group => group.Children).ToArray();
+                        if (args is not [{ Kind: SyntaxKind.String, Value: { Length: > 3 } literal }] || literal[1] != '#')
+                            continue;
+                        var includeArgument = args[0];
+                        SourceSpan span = source.Source.OriginalSpan(includeArgument.Span.Offset + 1, includeArgument.Span.Length - 2);
+                        var include = new Reference(literal[2..^1], span, scope);
+                        references.Add(include);
+                        scope = new Scope(scope) { Include = include };
+                    }
+                }
+
+                var exported = Visit(receiver, scope);
+                foreach (SyntaxNode call in calls)
+                {
+                    if (call.Value is { } name && name.StartsWith('#') && !extensionMethods.Contains(name))
+                    {
+                        int receiverEnd = call.Children[0].Span.Offset + call.Children[0].Span.Length;
+                        SyntaxToken? token = source.Tokens.FirstOrDefault(token =>
+                            token.Kind == "METHODNAME" && token.Span.Offset >= receiverEnd
+                            && token.Span.Offset < call.Span.Offset + call.Span.Length
+                            && token.Text == "." + name + "(");
+                        if (token is not null)
+                            references.Add(new(name[1..], source.Source.OriginalSpan(token.Span.Offset + 1, token.Span.Length - 2), scope));
+                    }
+                    if (call.Value != "@Include" || receiver.Kind is not (SyntaxKind.InlineTemplate or SyntaxKind.NamedSubtemplate))
+                        foreach (SyntaxNode argument in call.Children.Skip(1)) Visit(argument, scope);
+                }
+
+                return exported;
+            }
         }
     }
 
-    private object? ToLocation(Definition definition, IReadOnlyList<SourceDocument> sources, SourceDocument current)
+    private static object ToLocation(Definition definition)
     {
-        SourceDocument? source = definition.Uri == current.Uri
-            ? current
-            : sources.FirstOrDefault(candidate => candidate.Uri == definition.Uri);
-        if (source is null) return null;
+        string text = definition.Source.Source.Original;
         var span = definition.Span;
         return new
         {
-            uri = definition.Uri,
+            uri = definition.Source.Uri,
             range = new
             {
-                start = PositionAt(source.Source.Original, span.Offset),
-                end = PositionAt(source.Source.Original, span.Offset + span.Length)
+                start = PositionAt(text, span.Offset),
+                end = PositionAt(text, span.Offset + span.Length)
             }
         };
     }

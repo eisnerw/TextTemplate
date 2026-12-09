@@ -36,7 +36,14 @@ F12 resolves local definitions in the current file before matching shared files
 by filename. Nested local scopes are searched from the nearest scope outward.
 When multiple definitions remain possible, VS Code receives all candidate
 locations rather than an arbitrary choice. Open buffers override on-disk text
-for navigation. This initial index is built when F12 is requested.
+for navigation and diagnostics.
+
+A literal `@Include('#name')` makes that unit's exported subtemplates available
+inside the annotated expression and in subtemplates it calls. F12 on the
+include name opens its definition, and F12 on an imported name opens the
+definition inside the include. Names following a leading `Subtemplates:`
+marker inside an include are indexed as definitions. Runtime-computed include
+targets cannot be resolved by the static index.
 
 ### Method highlighting and diagnostics
 
