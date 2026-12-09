@@ -244,8 +244,19 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
             && !Path.IsPathRooted(relative);
     }
 
-    private static string? FilePath(string? uri)
-        => Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile ? parsed.LocalPath : null;
+    internal static string? FilePath(string? uri)
+    {
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out var parsed) || !parsed.IsFile) return null;
+
+        string path = parsed.LocalPath;
+        // VS Code can send an escaped drive colon, which Uri decodes as /c:/....
+        if (OperatingSystem.IsWindows() && path.Length >= 4 && path[0] == '/'
+            && char.IsAsciiLetter(path[1]) && path[2] == ':' && path[3] == '/')
+        {
+            return path[1..];
+        }
+        return path;
+    }
 
     private static int OffsetAt(string text, int line, int character)
     {

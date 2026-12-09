@@ -86,11 +86,11 @@ runtime available as `dotnet` on `PATH`.
 To install from a terminal when the `code` command is available:
 
 ```sh
-code --install-extension texttemplate-0.0.4.vsix
+code --install-extension texttemplate-0.0.5.vsix
 ```
 
 To refresh an earlier local installation, package again and install the new
-`texttemplate-0.0.4.vsix` from the Extensions view. Reload the VS Code window
+`texttemplate-0.0.5.vsix` from the Extensions view. Reload the VS Code window
 when prompted.
 
 The current publisher is a local-development placeholder. Set the intended

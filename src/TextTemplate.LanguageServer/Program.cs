@@ -377,8 +377,7 @@ internal static class Program
         return new { line, character };
     }
 
-    private static string? FilePath(string? uri)
-        => Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile ? parsed.LocalPath : null;
+    private static string? FilePath(string? uri) => WorkspaceIndex.FilePath(uri);
 
     private static async Task<JsonDocument?> ReadMessageAsync(Stream input)
     {

@@ -90,7 +90,8 @@ try {
 	assert.equal(initialized.result.capabilities.foldingRangeProvider, true);
 	send({ jsonrpc: '2.0', method: 'initialized', params: {} });
 
-	const documentUri = pathToFileURL(path.join(templateRoot, 'templates', 'sample.template')).href;
+	const documentUri = pathToFileURL(path.join(templateRoot, 'templates', 'sample.template')).href
+		.replace(/^(file:\/\/\/[a-z]):(?=\/)/i, '$1%3A');
 	send({
 		jsonrpc: '2.0',
 		method: 'textDocument/didOpen',
