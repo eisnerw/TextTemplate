@@ -15,11 +15,23 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
     internal object[] FindDefinitions(string documentUri, string text, int line, int character)
     {
         string? documentPath = FilePath(documentUri);
-        if (documentPath is null
-            || !TryFindTemplateRoot(workspaceRoot, documentPath, out string templateRoot, out string currentCategory)) return [];
+        if (documentPath is null)
+        {
+            Console.Error.WriteLine($"Definition lookup could not convert the document URI to a file path: {documentUri}");
+            return [];
+        }
+        if (!TryFindTemplateRoot(workspaceRoot, documentPath, out string templateRoot, out string currentCategory))
+        {
+            Console.Error.WriteLine($"Definition lookup could not discover a template root for '{documentPath}' under workspace root '{workspaceRoot}'. Document URI: {documentUri}");
+            return [];
+        }
 
         SourceDocument? current = Parse(templateRoot, documentUri, documentPath, currentCategory, text);
-        if (current is null) return [];
+        if (current is null)
+        {
+            Console.Error.WriteLine($"Definition lookup could not parse '{documentPath}' under template root '{templateRoot}'.");
+            return [];
+        }
         int offset = OffsetAt(text, line, character);
         var references = new List<Reference>();
         var definitions = new List<Definition>();
@@ -51,6 +63,9 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
         List<Definition> matches = localMatches.Count > 0
             ? localMatches
             : definitions.Where(definition => definition.SharedFile && definition.Name == reference.Name).ToList();
+
+        if (matches.Count == 0)
+            Console.Error.WriteLine($"Definition lookup found no match for '#{reference.Name}' in '{documentPath}' under template root '{templateRoot}'.");
 
         return matches
             .Select(definition => ToLocation(definition, sources, current))

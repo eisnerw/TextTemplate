@@ -187,6 +187,11 @@ internal static class Program
             locations = new WorkspaceIndex(workspaceRoot, OpenDocuments).FindDefinitions(
                 uri, text, position.GetProperty("line").GetInt32(), position.GetProperty("character").GetInt32());
         }
+        else
+        {
+            string reason = workspaceRoot is null ? "no workspace root was initialized" : "no document text was available";
+            Console.Error.WriteLine($"Definition lookup could not start for '{uri}': {reason}.");
+        }
         await SendAsync(output, new { jsonrpc = "2.0", id, result = locations });
     }
 
