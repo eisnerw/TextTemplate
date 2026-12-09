@@ -303,10 +303,13 @@ internal static class Program
         string sourceName = uri;
         bool sharedTemplate = false;
         string? filePath = FilePath(uri);
+        string? templateRoot = null;
+        string category = "";
 
         if (filePath is not null && workspaceRoot is not null
-            && WorkspaceIndex.TryFindTemplateRoot(workspaceRoot, filePath, out string templateRoot, out string category))
+            && WorkspaceIndex.TryFindTemplateRoot(workspaceRoot, filePath, out string discoveredRoot, out category))
         {
+            templateRoot = discoveredRoot;
             sourceName = Path.GetRelativePath(templateRoot, filePath).Replace('\\', '/');
             sharedTemplate = category == "subtemplates";
         }
@@ -315,7 +318,16 @@ internal static class Program
         {
             var source = new SourceText(sourceName, text);
             var parser = new TemplateParser(source, sharedTemplate);
-            parser.Parse(sharedTemplate);
+            var tree = parser.Parse(sharedTemplate);
+            if (templateRoot is not null && filePath is not null && workspaceRoot is not null)
+            {
+                var index = new WorkspaceIndex(workspaceRoot, OpenDocuments);
+                foreach (var (name, span) in index.FindUnresolvedReferences(
+                    templateRoot, uri, filePath, category, source, tree, parser.AllTokens))
+                {
+                    diagnostics.Add(ToLspDiagnostic($"Subtemplate '#{name}' was not found.", span, text));
+                }
+            }
         }
         catch (SyntaxException error)
         {

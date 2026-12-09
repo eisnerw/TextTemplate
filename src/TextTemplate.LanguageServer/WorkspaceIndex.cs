@@ -45,28 +45,8 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
         }
 
         var sources = ReadWorkspaceSources(templateRoot, documentUri, documentPath, currentCategory, text);
-        foreach (SourceDocument source in sources)
-        {
-            if (source.Uri == documentUri) continue;
-            var sourceDefinitions = new List<Definition>();
-            CollectSymbols(source, new Scope(null), new List<Reference>(), sourceDefinitions);
-            definitions.AddRange(sourceDefinitions.Where(definition => definition.SharedFile));
-        }
-
-        var localMatches = new List<Definition>();
-        for (Scope? scope = reference.Scope; scope is not null; scope = scope.Parent)
-        {
-            localMatches = definitions.Where(definition =>
-                !definition.SharedFile
-                && definition.Uri == documentUri
-                && ReferenceEquals(definition.Scope, scope)
-                && definition.Name == reference.Name).ToList();
-            if (localMatches.Count > 0) break;
-        }
-
-        List<Definition> matches = localMatches.Count > 0
-            ? localMatches
-            : definitions.Where(definition => definition.SharedFile && definition.Name == reference.Name).ToList();
+        AddSharedDefinitions(sources, documentUri, definitions);
+        var matches = FindMatches(reference, definitions);
 
         if (matches.Count == 0)
             Console.Error.WriteLine($"Definition lookup found no match for '#{reference.Name}' in '{documentPath}' under template root '{templateRoot}'.");
@@ -78,21 +58,63 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
             .ToArray();
     }
 
+    internal IEnumerable<(string Name, SourceSpan Span)> FindUnresolvedReferences(
+        string templateRoot, string uri, string path, string category, SourceText source,
+        SyntaxNode tree, IReadOnlyList<SyntaxToken> tokens)
+    {
+        var references = new List<Reference>();
+        var definitions = new List<Definition>();
+        CollectSymbols(new(uri, category, source, tree, tokens), new Scope(null), references, definitions);
+        var unresolved = references.Where(reference => FindMatches(reference, definitions).Count == 0).ToList();
+        if (unresolved.Count == 0) yield break;
+
+        var sources = ReadWorkspaceSources(templateRoot, uri, path, category, source.Original);
+        AddSharedDefinitions(sources, uri, definitions);
+        foreach (Reference reference in unresolved)
+        {
+            if (FindMatches(reference, definitions).Count == 0)
+                yield return (reference.Name, reference.Span);
+        }
+    }
+
+    private static void AddSharedDefinitions(IReadOnlyList<SourceDocument> sources, string documentUri,
+        List<Definition> definitions)
+    {
+        foreach (SourceDocument source in sources)
+        {
+            if (source.Uri == documentUri) continue;
+            var sourceDefinitions = new List<Definition>();
+            CollectSymbols(source, new Scope(null), new List<Reference>(), sourceDefinitions);
+            definitions.AddRange(sourceDefinitions.Where(definition => definition.SharedFile));
+        }
+    }
+
+    private static List<Definition> FindMatches(Reference reference, List<Definition> definitions)
+    {
+        for (Scope? scope = reference.Scope; scope is not null; scope = scope.Parent)
+        {
+            var localMatches = definitions.Where(definition =>
+                !definition.SharedFile
+                && ReferenceEquals(definition.Scope, scope)
+                && definition.Name == reference.Name).ToList();
+            if (localMatches.Count > 0) return localMatches;
+        }
+
+        return definitions.Where(definition => definition.SharedFile && definition.Name == reference.Name).ToList();
+    }
+
     private List<SourceDocument> ReadWorkspaceSources(string templateRoot, string currentUri, string currentPath, string currentCategory, string currentText)
     {
         var texts = new Dictionary<string, (string Uri, string Category, string Text)>(PathComparer());
-        foreach (string category in new[] { "templates", "subtemplates" })
+        string directory = Path.Combine(templateRoot, "subtemplates");
+        if (Directory.Exists(directory))
         {
-            string directory = Path.Combine(templateRoot, category);
-            if (!Directory.Exists(directory)) continue;
             foreach (string file in Directory.EnumerateFiles(directory, "*.template", SearchOption.AllDirectories))
             {
-                string relative = Path.GetRelativePath(directory, file).Replace('\\', '/');
-                if (category == "templates" && relative.StartsWith("Unimplemented/", StringComparison.Ordinal)) continue;
                 string fullPath = Path.GetFullPath(file);
                 string uri = new Uri(fullPath).AbsoluteUri;
                 string fileText = File.ReadAllText(fullPath);
-                texts[fullPath] = (uri, category, fileText);
+                texts[fullPath] = (uri, "subtemplates", fileText);
             }
         }
 
@@ -100,7 +122,7 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
         {
             string? path = FilePath(openUri);
             if (path is null || !TryFindTemplateRoot(templateRoot, path, out string openRoot, out string category)
-                || !PathComparer().Equals(openRoot, templateRoot)) continue;
+                || category != "subtemplates" || !PathComparer().Equals(openRoot, templateRoot)) continue;
             texts[Path.GetFullPath(path)] = (openUri, category, openText);
         }
 

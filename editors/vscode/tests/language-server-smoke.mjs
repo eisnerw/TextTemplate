@@ -108,7 +108,22 @@ try {
 	send({
 		jsonrpc: '2.0',
 		method: 'textDocument/didChange',
-		params: { textDocument: { uri: documentUri, version: 2 }, contentChanges: [{ text: validTemplate }] }
+		params: {
+			textDocument: { uri: documentUri, version: 2 },
+			contentChanges: [{ text: validTemplate.replace('#sharedPet', '#missingPet') }]
+		}
+	});
+	const unresolvedResult = await nextMessage();
+	assert.equal(unresolvedResult.method, 'textDocument/publishDiagnostics');
+	assert.equal(unresolvedResult.params.diagnostics.length, 1);
+	assert.equal(unresolvedResult.params.diagnostics[0].severity, 1);
+	assert.equal(unresolvedResult.params.diagnostics[0].message, "Subtemplate '#missingPet' was not found.");
+	assert.deepEqual(unresolvedResult.params.diagnostics[0].range.start, { line: 0, character: 6 });
+
+	send({
+		jsonrpc: '2.0',
+		method: 'textDocument/didChange',
+		params: { textDocument: { uri: documentUri, version: 3 }, contentChanges: [{ text: validTemplate }] }
 	});
 	const validResult = await nextMessage();
 	assert.equal(validResult.params.diagnostics.length, 0);
