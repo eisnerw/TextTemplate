@@ -23,6 +23,7 @@ internal static class MethodNames
     {
         if (!name.StartsWith('@') && extensions.Contains(name)) return Kind.Extension;
         if (Intrinsics.Contains(name)) return Kind.Intrinsic;
+        if (extensions.Contains(name)) return Kind.Extension;
         return name.StartsWith('#') ? Kind.Subtemplate : Kind.Unknown;
     }
 
@@ -57,11 +58,12 @@ internal static class MethodNames
                 foreach (var invocation in registrations.SelectMany(method => method.DescendantNodes().OfType<InvocationExpressionSyntax>()))
                 {
                     if (invocation.Expression is not MemberAccessExpressionSyntax member
-                        || member.Name.Identifier.ValueText != "AddMethod") continue;
+                        || member.Name.Identifier.ValueText is not ("AddMethod" or "AddAnnotation")) continue;
                     var arguments = invocation.ArgumentList.Arguments;
                     var name = arguments.FirstOrDefault(argument => argument.NameColon?.Name.Identifier.ValueText == "name")
                         ?? arguments.FirstOrDefault(argument => argument.NameColon is null);
-                    if (name?.Expression is LiteralExpressionSyntax literal && literal.Kind() == CSharpKind.StringLiteralExpression)
+                    if (name?.Expression is LiteralExpressionSyntax literal && literal.Kind() == CSharpKind.StringLiteralExpression
+                        && literal.Token.ValueText.StartsWith('@') == (member.Name.Identifier.ValueText == "AddAnnotation"))
                         methods.Add(literal.Token.ValueText);
                 }
             }

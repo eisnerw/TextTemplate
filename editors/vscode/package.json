@@ -41,7 +41,7 @@
           "items": { "type": "string" },
           "default": [],
           "scope": "window",
-          "description": "Additional case-sensitive template method names registered by C# extensions. Reload the window after changing this setting."
+          "description": "Additional case-sensitive template method and annotation names registered by C# extensions. Include the @ prefix for annotations. Reload the window after changing this setting."
         },
         "texttemplate.root": {
           "type": "string",

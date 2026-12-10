@@ -834,6 +834,12 @@ method/value-function combination, dynamic names, annotation ordering, nested pa
 missing values, inherited list contexts, boolean values, Unicode casing, regex arguments, invalid counts, unknown functions,
 and extra annotation arguments. Separate C# tests exercise runtime registration,
 overrides and selective/repeated evaluation without modifying the Node oracle.
+Custom `@name` annotations use `AddAnnotation` and reserve intrinsic names.
+Generated code dispatches them in annotation order before the receiver, including
+when an annotated unit is imported. The callback controls deferred argument
+evaluation and can configure missing-value text or the value function for the
+annotated scope. Missing registrations fail only when reached.
+
 See Extensions/README.md for the authoring and deployment contract.
 
 

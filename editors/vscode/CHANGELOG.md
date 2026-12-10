@@ -6,6 +6,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+- Recognize extension annotations from C# registrations or VS Code settings.
 - Highlight recognized intrinsic and extension methods and report unknown method names.
 - Resolve literal `@Include` exports in subtemplate diagnostics and Go to Definition.
 

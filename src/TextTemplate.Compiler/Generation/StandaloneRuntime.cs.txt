@@ -121,6 +121,9 @@ internal sealed class EvaluationContext
         }
         return child;
     }
+    internal EvaluationContext WithValueFunction(Func<ValueLookup, TemplateValue>? function)
+        => new EvaluationContext(this, Current) { valueFunction = function };
+
     private readonly string? dataRoot;
     private string? missingText;
     private TemplateRegex? falsy;
@@ -519,6 +522,15 @@ internal sealed class EvaluationContext
         child.missingText = replacement;
         return child;
     }
+    internal EvaluationContext ApplyAnnotation(string name, Func<EvaluationContext, object?>[] arguments, string location)
+    {
+        if (!Extensions.TryAnnotation(name, out var apply))
+            throw new NotImplementedException(location + ": Annotation " + name + " is not registered.");
+        var annotation = new ExtensionAnnotation(this, Array.ConvertAll(arguments, argument => (Func<object?>)(() => argument(this))));
+        apply(annotation);
+        return annotation.Scope;
+    }
+
     internal object? Annotate(Func<EvaluationContext, EvaluationContext>[] annotations, Func<EvaluationContext, object?> body)
     {
         EvaluationContext child = new EvaluationContext(this, Current);

@@ -52,11 +52,10 @@ Register with `.AddMethod("Surround", Surround)` and use
 `{name.Surround('<', '>')}`. Rebuild the executable after changing C#.
 
 Names are case sensitive. Duplicate registrations in the same namespace throw.
-Methods and value functions have separate namespaces. Ordinary method registrations
+Methods, value functions, and annotations have separate namespaces. Ordinary method registrations
 are consulted before built-ins, including `Case`, `Where`, `GroupBy`, `OrderBy`,
-and named subtemplate methods (registered with a leading `#`). Annotation overrides
-(names starting with `@`) are deliberately rejected; this API supports methods and
-value functions, not arbitrary mutation of annotation state.
+and named subtemplate methods (registered with a leading `#`). Custom annotations
+use a separate registration API. Built-in annotation names are reserved.
 
 Each argument is deferred separately. `Evaluate(index)` executes it in its captured
 caller scope, with inherited annotations, on every call. It is not cached. An
@@ -78,6 +77,32 @@ recoverable errors, call `ReportError` and return the desired fallback value. Th
 example preserves the legacy rule of evaluating arguments before reporting an
 invalid count. The CLI writes diagnostics to stderr, retains the rendered result
 on stdout, and returns 1. Other thrown exceptions stop execution.
+
+## Add an annotation
+
+Register a custom annotation with its leading `@` in
+`TemplateExtensionRegistration.Configure`:
+
+```csharp
+extensions.AddAnnotation("@Initialize", annotation =>
+{
+    annotation.SetMissingValue("Missing {key}");
+    annotation.SetValueFunction(lookup => lookup.Name == "title"
+        ? TemplateValue.From("Untitled")
+        : lookup.DefaultValue());
+});
+```
+
+Use it as `{[{title}].@Initialize()}`. Annotations run in source order before
+their inline or named template receiver. Changes apply to that receiver and its
+child contexts. The callback can look up data through `annotation.Context` and
+can evaluate individual arguments through `annotation.Arguments.Evaluate(index)`.
+Arguments stay deferred and use the context established by earlier annotations.
+An unregistered annotation fails when reached, with a generated C# location.
+
+VS Code recognizes literal `AddAnnotation` registrations in
+`Extensions/ExtensionRegistration.cs`. For registrations elsewhere, add
+`"@Initialize"` to the `texttemplate.extensionMethods` setting and reload VS Code.
 
 ## Add a value function
 

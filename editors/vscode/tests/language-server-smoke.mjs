@@ -29,6 +29,7 @@ public static partial class TemplateExtensionRegistration
         // extensions.AddMethod("CommentedOut", Invoke);
         extensions.AddMethod(@"Registered", Invoke)
             .AddMethod(method: Invoke, name: "#ExtensionSubtemplate")
+            .AddAnnotation("@RegisteredAnnotation", Initialize)
             .AddValueFunction("ValueOnly", Lookup);
     }
 }
@@ -100,7 +101,7 @@ try {
 			rootUri: pathToFileURL(openedFolder).href,
 			initializationOptions: {
 				templateRoot: configuredRoot ? path.relative(openedFolder, templateRoot) : '',
-				extensionMethods: ['FromSettings']
+				extensionMethods: ['FromSettings', '@Initialize']
 			}
 		}
 	});
@@ -193,7 +194,7 @@ try {
 		'\t{name.Registered().FromSettings().#ExtensionSubtemplate()} {name.#sharedPet()}',
 		'{name.Matches(/.RegexText()/)} {name.Match(/a/)} {name.tolower()}',
 		'{name.CommentedOut()} {name.ValueOnly()} {"literal .StringText()"}',
-		'{[Hi].@MissingValue("")}'
+		'{[Hi].@MissingValue("").@Initialize().@RegisteredAnnotation().@Intialize()}'
 	];
 	send({
 		jsonrpc: '2.0',
@@ -206,7 +207,7 @@ try {
 		assert.equal(severity, 1);
 		assert.equal(range.end.line, range.start.line);
 		return [message, methodLines[range.start.line].slice(range.start.character, range.end.character)];
-	}), ['Match', 'tolower', 'CommentedOut', 'ValueOnly'].map(name => [`Unknown TextTemplate method '${name}'.`, name]));
+	}), ['Match', 'tolower', 'CommentedOut', 'ValueOnly', '@Intialize'].map(name => [`Unknown TextTemplate method '${name}'.`, name]));
 
 	send({
 		jsonrpc: '2.0',
@@ -233,7 +234,8 @@ try {
 	}
 	assert.deepEqual(decoded, [
 		['Replace', 1], ['ToLower', 1], ['Registered', 0], ['FromSettings', 0],
-		['#ExtensionSubtemplate', 0], ['Matches', 1], ['@MissingValue', 1]
+		['#ExtensionSubtemplate', 0], ['Matches', 1], ['@MissingValue', 1],
+		['@Initialize', 0], ['@RegisteredAnnotation', 0]
 	]);
 
 	// Exercise the real include pack and the shared template that uses its export.

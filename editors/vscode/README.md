@@ -54,7 +54,8 @@ Method names are case sensitive. Unknown names get an error under the method
 name, so `.Match(...)` and `.tolower()` are flagged. Calls of the form
 `.#name(...)` use subtemplate lookup unless an extension registers that name.
 
-The server reads literal `AddMethod("name", ...)` calls in
+The server reads literal `AddMethod("name", ...)` and
+`AddAnnotation("@name", ...)` calls in
 `TemplateExtensionRegistration.Configure` in `Extensions/ExtensionRegistration.cs`.
 It looks in the workspace folder, the detected template root, and that root's
 parent. It reads the C# source without compiling or executing it. Extension
@@ -66,7 +67,7 @@ calls that add a method through a helper, list the exact template names in
 
 ```json
 {
-  "texttemplate.extensionMethods": ["Surround", "#FormatItem"]
+  "texttemplate.extensionMethods": ["Surround", "#FormatItem", "@Initialize"]
 }
 ```
 

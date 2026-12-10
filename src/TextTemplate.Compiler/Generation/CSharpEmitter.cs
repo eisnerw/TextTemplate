@@ -70,7 +70,7 @@ public sealed class CSharpEmitter
         var mainMap = new List<string>(); var sharedMap = new List<string>(); var importMap = new List<string>();
         var unitNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "TemplateExtensions", "TemplateExtensionRegistration", "ExtensionCall", "ExtensionArguments", "ExtensionContext", "ValueLookup", "TemplateDebug", "TemplateValue", "GeneratedTemplates", "EvaluationContext", "TemplateContent", "TemplateUnit", "Builtins", "NodeCasing", "NodeIdentifiers", "TemplateRegex", "TemplateDate", "BulletIndent", "SubtemplateDefinitions", "GeneratedTemplateProgram", "Common",
+            "TemplateExtensions", "TemplateExtensionRegistration", "ExtensionAnnotation", "IntrinsicAnnotations", "ExtensionCall", "ExtensionArguments", "ExtensionContext", "ValueLookup", "TemplateDebug", "TemplateValue", "GeneratedTemplates", "EvaluationContext", "TemplateContent", "TemplateUnit", "Builtins", "NodeCasing", "NodeIdentifiers", "TemplateRegex", "TemplateDate", "BulletIndent", "SubtemplateDefinitions", "GeneratedTemplateProgram", "Common",
             "System", "StringComparer", "StringComparison", "JsonElement", "JsonDocument", "JsonValueKind",
             "Dictionary", "List", "Func", "Action", "Regex", "CultureInfo", "Math", "Console", "File",
             "Exception", "ArgumentException", "InvalidOperationException", "NotImplementedException"
@@ -118,7 +118,7 @@ public sealed class CSharpEmitter
         files.Add("Support/EvaluationContext.cs", Header + runtime[..programStart]);
         files.Add("Program.cs", Header + runtime[programStart..]);
         files.Add("Support/TemplateUnit.cs", Header + UnitSupport);
-        files.Add("Support/TemplateExtensions.cs", Header + ReadSupport("StandaloneExtensions.cs.txt"));
+        files.Add("Support/TemplateExtensions.cs", Header + ReadSupport("StandaloneExtensions.cs.txt") + "\n" + ReadSupport("IntrinsicAnnotations.cs"));
         files.Add("Support/TemplateValue.cs", Header + ReadSupport("StandaloneValue.cs.txt"));
         files.Add("Support/TemplateDebug.cs", Header + ReadSupport("StandaloneDebug.cs.txt"));
         files.Add("Support/Builtins.cs", Header + ReadSupport("StandaloneBuiltins.cs.txt"));
@@ -287,6 +287,20 @@ public sealed class CSharpEmitter
                 : context + ".Each(ForItem(item => item." + Emit(args[0], source) + "()))";
             return (lambda ? context + " => " : "") + context + ".Include(() => " + argument + ")";
         }
+        if (source is not null && call.Value is { } name && name.StartsWith('@') && !IntrinsicAnnotations.Contains(name))
+        {
+            string DeferredArgument(SyntaxNode arg) => arg.Kind switch
+            {
+                SyntaxKind.String => "_ => " + Quote(DecodeString(arg.Value!)),
+                SyntaxKind.Number => "_ => EvaluationContext.ParseInteger(" + Quote(arg.Value!) + ")",
+                SyntaxKind.Regex => "_ => new TemplateRegex(" + Quote(arg.Value!) + ", SourceLocation())",
+                SyntaxKind.Identifier when !arg.Value!.StartsWith('@') => "argumentContext => argumentContext.Lookup(" + Quote(arg.Value!) + ")",
+                _ => "ForItem(item => item." + Emit(arg, source) + "())"
+            };
+
+            return (lambda ? context + " => " : "") + context + ".ApplyAnnotation(" + Quote(name) +
+                ", [" + string.Join(", ", args.Select(DeferredArgument)) + "], SourceLocation())";
+        }
         if (args.Count != 1 || args[0].Kind != SyntaxKind.String) return null;
         string value = DecodeString(args[0].Value!);
         if (call.Value == "@MissingValue") return (lambda ? context + " => " : "") + context + ".WithMissingValue(" + Quote(value) + ")";
@@ -308,7 +322,10 @@ public sealed class CSharpEmitter
         // recognize its exposed leading Subtemplates: section here, not in the parser.
         original ??= source.Tree.Children[0];
         var calls = CallChain(original, out var receiver);
-        if (receiver.Kind != SyntaxKind.InlineTemplate || calls.Any(call => !call.Value!.StartsWith('@') || Annotation(call, source: source) is null))
+        var annotations = receiver.Kind == SyntaxKind.InlineTemplate && calls.All(call => call.Value!.StartsWith('@'))
+            ? calls.Select(call => Annotation(call, "included", false, source)).ToArray()
+            : null;
+        if (annotations is null || annotations.Any(annotation => annotation is null))
         {
             plumbing.Append("    internal EvaluationContext " + importName + "()\n    {\n        throw new NotImplementedException(")
                 .Append("SourceLocation() + " + Quote(": This include unit requires unsupported execution features.")).Append(");\n    }\n\n");
@@ -339,8 +356,8 @@ public sealed class CSharpEmitter
         // expressions still execute, including any deferred feature failures.
         string? render = content.Children.All(IsLiteral) ? null : Emit(content, source);
         var import = new StringBuilder("    internal EvaluationContext " + importName + "()\n    {\n        EvaluationContext included = " + (registration is null ? "Context" : "DefineSubtemplates(" + registration + ")") + ";\n");
-        foreach (var call in calls)
-            import.Append("        included = ").Append(Annotation(call, "included", false, source)).Append(";\n");
+        foreach (string? annotation in annotations)
+            import.Append("        included = ").Append(annotation).Append(";\n");
         if (render is not null)
             import.Append("        _ = new ").Append(unitName).Append("(included).").Append(render).Append("();\n");
         import.Append("        return included;\n    }\n\n");
@@ -751,7 +768,10 @@ public sealed class CSharpEmitter
                 var annotations = calls.Where(call => call.Value!.StartsWith('@')).ToList();
                 if (annotations.Count > 0)
                 {
-                    if (receiver.Kind is not (SyntaxKind.InlineTemplate or SyntaxKind.NamedSubtemplate) || annotations.Any(call => Annotation(call, source: source) is null))
+                    var emittedAnnotations = receiver.Kind is SyntaxKind.InlineTemplate or SyntaxKind.NamedSubtemplate
+                        ? annotations.Select(call => Annotation(call, source: source)).ToArray()
+                        : null;
+                    if (emittedAnnotations is null || emittedAnnotations.Any(annotation => annotation is null))
                         expression = Stub();
                     else
                     {
@@ -762,7 +782,7 @@ public sealed class CSharpEmitter
                             ? "annotatedContext => annotatedContext.Receiver(" + RawChild(body) + ")"
                             : InChild(body, "annotatedContext");
                         expression = "Annotate(\n            new Func<EvaluationContext, EvaluationContext>[]\n            {\n                " +
-                            string.Join(",\n                ", annotations.Select(call => Annotation(call, source: source))) + "\n            },\n            " + annotatedBody + ")";
+                            string.Join(",\n                ", emittedAnnotations) + "\n            },\n            " + annotatedBody + ")";
                     }
                 }
                 else if (node.Value is "GroupBy" or "OrderBy")
