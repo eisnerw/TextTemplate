@@ -374,17 +374,19 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
         return path;
     }
 
-    private static int OffsetAt(string text, int line, int character)
+    internal static int OffsetAt(string text, int line, int character)
     {
-        int currentLine = 0;
         int offset = 0;
-        while (offset < text.Length && currentLine < line)
+        for (int currentLine = 0; currentLine < line && offset < text.Length; currentLine++)
         {
-            if (text[offset++] == '\n') currentLine++;
+            while (offset < text.Length && text[offset] is not ('\r' or '\n')) offset++;
+            if (offset < text.Length && text[offset] == '\r') offset++;
+            if (offset < text.Length && text[offset] == '\n') offset++;
         }
-        int lineEnd = text.IndexOf('\n', offset);
-        if (lineEnd < 0) lineEnd = text.Length;
-        return Math.Min(offset + Math.Max(0, character), lineEnd);
+
+        int end = offset;
+        while (end < text.Length && text[end] is not ('\r' or '\n')) end++;
+        return offset + Math.Clamp(character, 0, end - offset);
     }
 
     private static object PositionAt(string text, int offset)

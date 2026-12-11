@@ -71,8 +71,20 @@ calls that add a method through a helper, list the exact template names in
 }
 ```
 
-Completions, runtime-value hovers, rendering, and generated-C# source mapping
-are outside the scope of the extension.
+### IntelliSense
+
+Type a dot inside an expression or press Ctrl+Space after a partial method name
+to see built-in and registered extension names. Include the `@` or `#` prefix
+for annotation and named extension method suggestions. Choosing a suggestion
+completes the name; type the parentheses to call it.
+
+Hover over a built-in method to see its signature and a description. After
+typing `(` or a comma, signature help highlights the current built-in
+argument. Extension hovers identify the registered name. The available C#
+registration and settings data describe extension names only.
+
+Suggestions cover methods and annotations. Data fields, ordinary subtemplate
+names, and runtime values are outside the current IntelliSense scope.
 
 ## Requirements
 
@@ -128,7 +140,7 @@ publisher before publishing to the Visual Studio Marketplace.
 ## MVP boundary
 
 The language server supports initialization, full-document synchronization,
-syntax and method diagnostics, semantic method coloring, clearing diagnostics when
+syntax and method diagnostics, semantic method coloring, IntelliSense, clearing diagnostics when
 a document closes, F12 definition
 requests, and parser-based folding ranges for multiline sections, definitions,
 and inline templates. It does not execute templates. A later Preview command can

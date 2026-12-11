@@ -189,6 +189,10 @@ try {
 	assert.ok(foldingResult.result.some(range => range.startLine === 2 && range.endLine === 6));
 	assert.ok(foldingResult.result.some(range => range.startLine === 2 && range.endLine === 5));
 
+	assert.deepEqual(initialized.result.capabilities.completionProvider.triggerCharacters, ['.', '@', '#']);
+	assert.equal(initialized.result.capabilities.hoverProvider, true);
+	assert.deepEqual(initialized.result.capabilities.signatureHelpProvider.triggerCharacters, ['(', ',']);
+
 	const methodLines = [
 		'😀 literal .Ignored() {name.Replace("a", "b").ToLower()}',
 		'\t{name.Registered().FromSettings().#ExtensionSubtemplate()} {name.#sharedPet()}',
@@ -237,6 +241,65 @@ try {
 		['#ExtensionSubtemplate', 0], ['Matches', 1], ['@MissingValue', 1],
 		['@Initialize', 0], ['@RegisteredAnnotation', 0]
 	]);
+
+	async function methodRequest(method, line, character) {
+		send({
+			jsonrpc: '2.0', id: 8, method: 'textDocument/' + method,
+			params: { textDocument: { uri: documentUri }, position: { line, character } }
+		});
+		const reply = await nextMessage();
+		assert.equal(reply.id, 8);
+		return reply.result;
+	}
+
+	const overwrite = await methodRequest('completion', 0, methodLines[0].indexOf('Replace') + 3);
+	assert.deepEqual(overwrite.map(item => item.label), ['Replace']);
+	assert.deepEqual(overwrite[0].textEdit, {
+		range: {
+			start: { line: 0, character: methodLines[0].indexOf('Replace') },
+			end: { line: 0, character: methodLines[0].indexOf('Replace') + 'Replace'.length }
+		},
+		newText: 'Replace'
+	});
+
+	async function assertSuggestions(line, name) {
+		const position = methodLines[line].indexOf(name);
+		const suggestions = await methodRequest('completion', line, position + name.length);
+		assert.ok(suggestions.some(item => item.label === name), name);
+	}
+	await assertSuggestions(1, 'Registered');
+	await assertSuggestions(1, 'FromSettings');
+	await assertSuggestions(1, '#ExtensionSubtemplate');
+	await assertSuggestions(4, '@Initialize');
+	await assertSuggestions(4, '@RegisteredAnnotation');
+	assert.equal(await methodRequest('completion', 0, methodLines[0].indexOf('Ignored') + 2), null);
+	assert.equal(await methodRequest('completion', 3, methodLines[3].indexOf('StringText') + 2), null);
+
+	const replaceHover = await methodRequest('hover', 0, methodLines[0].indexOf('Replace') + 1);
+	assert.match(replaceHover.contents.value, /^Replace\(pattern, replacement\)/);
+	const annotationHover = await methodRequest('hover', 4, methodLines[4].indexOf('@Initialize') + 1);
+	assert.equal(annotationHover.contents.value, 'Extension annotation @Initialize');
+	const replaceSignature = await methodRequest('signatureHelp', 0, methodLines[0].indexOf('"b"'));
+	assert.equal(replaceSignature.activeParameter, 1);
+	assert.deepEqual(replaceSignature.signatures[0].parameters, [{ label: 'pattern' }, { label: 'replacement' }]);
+
+	const editingLines = [
+		'{name.Case("one,two", name.Replace("a","b"), "fallback")}',
+		'{name.'
+	];
+	send({
+		jsonrpc: '2.0', method: 'textDocument/didChange',
+		params: { textDocument: { uri: documentUri, version: 5 }, contentChanges: [{ text: editingLines.join('\r\n') }] }
+	});
+	assert.equal((await nextMessage()).method, 'textDocument/publishDiagnostics');
+	const caseSignature = await methodRequest('signatureHelp', 0, editingLines[0].indexOf('"fallback"'));
+	assert.equal(caseSignature.activeParameter, 2);
+	assert.match(caseSignature.signatures[0].label, /^Case\(/);
+	const nestedSignature = await methodRequest('signatureHelp', 0, editingLines[0].indexOf('"b"'));
+	assert.equal(nestedSignature.activeParameter, 1);
+	assert.match(nestedSignature.signatures[0].label, /^Replace\(/);
+	const afterDot = await methodRequest('completion', 1, editingLines[1].length);
+	assert.ok(afterDot.some(item => item.label === 'ToLower'));
 
 	// Exercise the real include pack and the shared template that uses its export.
 	const packUri = pathToFileURL(path.join(templateRoot, 'subtemplates', 'doInclude.template')).href;

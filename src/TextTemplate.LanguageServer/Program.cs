@@ -64,6 +64,9 @@ internal static class Program
                         {
                             textDocumentSync = new { openClose = true, change = 1 },
                             definitionProvider = true,
+                            completionProvider = new { triggerCharacters = new[] { ".", "@", "#" } },
+                            hoverProvider = true,
+                            signatureHelpProvider = new { triggerCharacters = new[] { "(", "," } },
                             foldingRangeProvider = true,
                             semanticTokensProvider = new
                             {
@@ -90,6 +93,11 @@ internal static class Program
                 break;
             case "textDocument/definition":
                 await DefinitionAsync(id, parameters, output);
+                break;
+            case "textDocument/completion":
+            case "textDocument/hover":
+            case "textDocument/signatureHelp":
+                await MethodIntelliSenseAsync(method, id, parameters, output);
                 break;
             case "textDocument/semanticTokens/full":
                 await SemanticTokensAsync(id, parameters, output);
@@ -269,20 +277,78 @@ internal static class Program
         await SendAsync(output, new { jsonrpc = "2.0", id, result = ranges });
     }
 
+    private static async Task MethodIntelliSenseAsync(string method, JsonElement id, JsonElement parameters, Stream output)
+    {
+        string uri = parameters.GetProperty("textDocument").GetProperty("uri").GetString()!;
+        object? result = null;
+        if (OpenDocuments.TryGetValue(uri, out string? text))
+        {
+            string? templateRoot = DocumentTemplateRoot(uri, out bool shared);
+
+            var position = parameters.GetProperty("position");
+            int offset = WorkspaceIndex.OffsetAt(text, position.GetProperty("line").GetInt32(),
+                position.GetProperty("character").GetInt32());
+            var info = new MethodIntelliSense(text, shared, ReadExtensionMethods(templateRoot));
+            switch (method)
+            {
+                case "textDocument/completion" when info.CompletionAt(offset) is { } completion:
+                    var range = new
+                    {
+                        start = PositionAt(text, completion.Start),
+                        end = PositionAt(text, completion.End)
+                    };
+                    result = info.Completions(completion.Prefix).Select(name =>
+                    {
+                        var (detail, help) = info.Describe(name);
+                        return new
+                        {
+                            label = name,
+                            kind = 2, // CompletionItemKind.Method
+                            detail = help is null ? detail : help.Signature,
+                            documentation = help?.Description,
+                            textEdit = new { range, newText = name }
+                        };
+                    }).ToArray();
+                    break;
+                case "textDocument/hover" when info.MethodAt(offset) is { } call:
+                    var (detail, help) = info.Describe(call.Name);
+                    if (detail is not null)
+                        result = new
+                        {
+                            contents = new { kind = "plaintext", value = help is null
+                                ? detail + " " + call.Name : help.Signature + "\n\n" + help.Description },
+                            range = new
+                            {
+                                start = PositionAt(text, call.Span.Offset),
+                                end = PositionAt(text, call.Span.Offset + call.Span.Length)
+                            }
+                        };
+                    break;
+                case "textDocument/signatureHelp" when info.SignatureAt(offset) is { } signature:
+                    result = new
+                    {
+                        signatures = new[] { new
+                        {
+                            label = signature.Help.Signature,
+                            documentation = signature.Help.Description,
+                            parameters = signature.Help.Parameters.Select(label => new { label }).ToArray()
+                        } },
+                        activeSignature = 0,
+                        activeParameter = Math.Clamp(signature.Argument, 0, Math.Max(0, signature.Help.Parameters.Length - 1))
+                    };
+                    break;
+            }
+        }
+        await SendAsync(output, new { jsonrpc = "2.0", id, result });
+    }
+
     private static async Task SemanticTokensAsync(JsonElement id, JsonElement parameters, Stream output)
     {
         string uri = parameters.GetProperty("textDocument").GetProperty("uri").GetString()!;
         var data = new List<int>();
         if (OpenDocuments.TryGetValue(uri, out string? text))
         {
-            string? templateRoot = null;
-            bool shared = false;
-            if (FilePath(uri) is { } path && workspaceRoot is not null
-                && WorkspaceIndex.TryFindTemplateRoot(workspaceRoot, path, out string root, out string category))
-            {
-                templateRoot = root;
-                shared = category == "subtemplates";
-            }
+            string? templateRoot = DocumentTemplateRoot(uri, out bool shared);
 
             try
             {
@@ -314,6 +380,17 @@ internal static class Program
         }
 
         await SendAsync(output, new { jsonrpc = "2.0", id, result = new { data } });
+    }
+
+    private static string? DocumentTemplateRoot(string uri, out bool shared)
+    {
+        shared = false;
+        if (FilePath(uri) is not { } path || workspaceRoot is null
+            || !WorkspaceIndex.TryFindTemplateRoot(workspaceRoot, path, out string root, out string category))
+            return null;
+
+        shared = category == "subtemplates";
+        return root;
     }
 
     private static HashSet<string> ReadExtensionMethods(string? templateRoot) =>
