@@ -288,7 +288,8 @@ internal static class Program
             var position = parameters.GetProperty("position");
             int offset = WorkspaceIndex.OffsetAt(text, position.GetProperty("line").GetInt32(),
                 position.GetProperty("character").GetInt32());
-            var info = new MethodIntelliSense(text, shared, ReadExtensionMethods(templateRoot));
+            var extensionMethods = ReadExtensionMethods(templateRoot);
+            var info = new MethodIntelliSense(text, shared, extensionMethods);
             switch (method)
             {
                 case "textDocument/completion" when info.CompletionAt(offset) is { } completion:
@@ -297,14 +298,20 @@ internal static class Program
                         start = PositionAt(text, completion.Start),
                         end = PositionAt(text, completion.End)
                     };
-                    result = info.Completions(completion.Prefix).Select(name =>
+                    IEnumerable<string> names = completion.IsMethod ? info.Completions(completion.Prefix) : [];
+                    if (completion.Prefix.StartsWith('#') && templateRoot is not null && workspaceRoot is not null)
+                        names = names.Concat(new WorkspaceIndex(workspaceRoot, OpenDocuments)
+                            .CompleteSubtemplates(templateRoot, uri, text, completion.Start, completion.End,
+                                completion.IsMethod, extensionMethods)
+                            .Where(name => name.StartsWith(completion.Prefix, StringComparison.OrdinalIgnoreCase)));
+                    result = names.Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).Select(name =>
                     {
                         var (detail, help) = info.Describe(name);
                         return new
                         {
                             label = name,
                             kind = 2, // CompletionItemKind.Method
-                            detail = help is null ? detail : help.Signature,
+                            detail = completion.IsMethod ? help?.Signature ?? detail : "Named subtemplate",
                             documentation = help?.Description,
                             textEdit = new { range, newText = name }
                         };

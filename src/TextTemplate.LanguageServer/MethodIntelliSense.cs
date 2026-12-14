@@ -2,12 +2,12 @@ using TextTemplate.Compiler.Parsing;
 
 internal sealed class MethodIntelliSense(string text, bool shared, IReadOnlySet<string> extensions)
 {
-    internal (int Start, int End, string Prefix)? CompletionAt(int offset)
+    internal (int Start, int End, string Prefix, bool IsMethod)? CompletionAt(int offset)
     {
         int start = offset;
         while (start > 0 && IsNamePart(text[start - 1])) start--;
         if (start > 0 && text[start - 1] is '@' or '#') start--;
-        if (start == 0 || text[start - 1] != '.') return null;
+        bool isMethod = start > 0 && text[start - 1] == '.';
 
         int end = offset;
         if (end == start && end < text.Length && text[end] is '@' or '#') end++;
@@ -16,6 +16,15 @@ internal sealed class MethodIntelliSense(string text, bool shared, IReadOnlySet<
         // Insert a temporary call in the prefix so the lexer can recognize the
         // method position even when the user has only typed the dot.
         string prefix = text[start..offset];
+        if (!isMethod)
+        {
+            if (!prefix.StartsWith('#')) return null;
+            var reference = Lex(text[..start] + "#CompletionProbe");
+            return reference is { Length: >= 3 } && reference[^3].Kind == "POUND"
+                && reference[^3].Span.Offset == start && reference[^2].Kind == "IDENTIFIER"
+                ? (start, end, prefix, false) : null;
+        }
+
         string marker = prefix.StartsWith('@') || prefix.StartsWith('#') ? prefix[..1] : "";
         var tokens = Lex(text[..start] + marker + "CompletionProbe(");
         if (tokens is null || tokens.Length < 3 || tokens[^2].Kind != "METHODNAME"
@@ -24,7 +33,7 @@ internal sealed class MethodIntelliSense(string text, bool shared, IReadOnlySet<
                 or "NESTED_QUOTE" or "NESTED_APOSTROPHE"))
             return null;
 
-        return (start, end, prefix);
+        return (start, end, prefix, true);
     }
 
     internal IEnumerable<string> Completions(string prefix) =>

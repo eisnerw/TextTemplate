@@ -301,6 +301,38 @@ try {
 	const afterDot = await methodRequest('completion', 1, editingLines[1].length);
 	assert.ok(afterDot.some(item => item.label === 'ToLower'));
 
+	const subtemplateLines = [
+		'{#} {name.#} {#localOld} {"#literal"} plain #text',
+		'Subtemplates:',
+		'{#localPet:[Local pet]}'
+	];
+	send({
+		jsonrpc: '2.0', method: 'textDocument/didChange',
+		params: { textDocument: { uri: documentUri, version: 6 }, contentChanges: [{ text: subtemplateLines[0] }] }
+	});
+	assert.equal((await nextMessage()).method, 'textDocument/publishDiagnostics');
+	for (const marker of ['{#', 'name.#']) {
+		const position = subtemplateLines[0].indexOf(marker) + marker.length;
+		const suggestions = await methodRequest('completion', 0, position);
+		assert.ok(suggestions.some(item => item.label === '#sharedPet'));
+	}
+	for (const literal of ['#literal', '#text']) {
+		assert.equal(await methodRequest('completion', 0, subtemplateLines[0].indexOf(literal) + 1), null);
+	}
+
+	const scopedLines = ['{#localOld} {name.#sharedPet()}', ...subtemplateLines.slice(1)];
+	send({
+		jsonrpc: '2.0', method: 'textDocument/didChange',
+		params: { textDocument: { uri: documentUri, version: 7 }, contentChanges: [{ text: scopedLines.join('\r\n') }] }
+	});
+	assert.equal((await nextMessage()).method, 'textDocument/publishDiagnostics');
+	const localSuggestions = await methodRequest('completion', 0, '{#local'.length);
+	assert.deepEqual(localSuggestions.map(item => item.label), ['#localPet']);
+	assert.deepEqual(localSuggestions[0].textEdit, {
+		range: { start: { line: 0, character: 1 }, end: { line: 0, character: '{#localOld'.length } },
+		newText: '#localPet'
+	});
+
 	// Exercise the real include pack and the shared template that uses its export.
 	const packUri = pathToFileURL(path.join(templateRoot, 'subtemplates', 'doInclude.template')).href;
 	const dependentUri = pathToFileURL(path.join(templateRoot, 'subtemplates', 'xformatPet.template')).href;

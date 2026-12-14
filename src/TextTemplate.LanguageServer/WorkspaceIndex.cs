@@ -67,6 +67,38 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
                 yield return (reference.Name, reference.Span);
     }
 
+    internal IEnumerable<string> CompleteSubtemplates(string templateRoot, string uri, string text,
+        int start, int end, bool isMethod, IReadOnlySet<string> extensionMethods)
+    {
+        if (FilePath(uri) is not { } path
+            || !TryFindTemplateRoot(templateRoot, path, out _, out string category))
+            return [];
+
+        // Parse a complete reference in place of the name being edited so the
+        // index can resolve the scope at the cursor.
+        string probe = "#CompletionProbe";
+        while (text.Contains(probe, StringComparison.Ordinal) || extensionMethods.Contains(probe))
+            probe += "_";
+        string call = isMethod && (end == text.Length || text[end] != '(') ? "()" : "";
+        string input = text[..start] + probe + call + text[end..];
+        var current = Parse(templateRoot, uri, path, category, input)
+            ?? Parse(templateRoot, uri, path, category, input + "}");
+        if (current is not null)
+        {
+            var index = BuildIndex(templateRoot, current, path, extensionMethods);
+            var reference = index.References.FirstOrDefault(candidate => candidate.Span.Offset == start
+                && candidate.Name == probe[1..]);
+            if (reference is not null)
+                return index.VisibleNames(reference).Select(name => "#" + name);
+        }
+
+        // A syntax error elsewhere in the buffer can prevent scope analysis.
+        var sharedIndex = new SymbolIndex(extensionMethods);
+        foreach (var source in ReadWorkspaceSources(templateRoot, path, false))
+            sharedIndex.Collect(source);
+        return sharedIndex.SharedNames.Select(name => "#" + name);
+    }
+
     private SymbolIndex BuildIndex(string templateRoot, SourceDocument current, string currentPath,
         IReadOnlySet<string> extensionMethods)
     {
@@ -132,6 +164,12 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
     {
         internal List<Reference> References { get; } = [];
         private readonly List<Definition> shared = [];
+        private readonly HashSet<string> localNames = new(StringComparer.Ordinal);
+
+        internal IEnumerable<string> SharedNames => shared.Select(definition => definition.Name);
+
+        internal IEnumerable<string> VisibleNames(Reference reference) =>
+            SharedNames.Concat(localNames.Where(name => FindScoped(name, reference.Scope, []).Count != 0));
 
         internal IReadOnlyList<Definition> FindMatches(Reference reference)
         {
@@ -226,6 +264,7 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
                         var name = node.Children[0];
                         var definition = new Definition(name.Value!, source, name.Span, new Scope(scope));
                         scope.Definitions.Add(definition);
+                        localNames.Add(definition.Name);
                         definition.ExportScope = Visit(node.Children[1], definition.Body);
                     }
                     else Visit(node, scope);
