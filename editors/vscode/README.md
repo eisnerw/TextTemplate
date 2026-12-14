@@ -74,17 +74,16 @@ calls that add a method through a helper, list the exact template names in
 ### IntelliSense
 
 Type a dot inside an expression or press Ctrl+Space after a partial method name
-to see built-in and registered extension names. Include the `@` or `#` prefix
-for annotation and named extension method suggestions. Choosing a suggestion
-completes the name; type the parentheses to call it.
+to see built-in and registered extension names. Type `@` after a dot to narrow
+the list to annotations. Type `#` in a direct reference such as `{#…}` or after a
+dot such as `value.#…` to suggest named subtemplates in scope. After a dot,
+`#` also suggests matching registered extension methods. Choosing a method
+suggestion completes its name. Type the parentheses to call it.
 
 Hover over a built-in method to see its signature and a description. After
 typing `(` or a comma, signature help highlights the current built-in
 argument. Extension hovers identify the registered name. The available C#
 registration and settings data describe extension names only.
-
-Suggestions cover methods and annotations. Data fields, ordinary subtemplate
-names, and runtime values are outside the current IntelliSense scope.
 
 ## Requirements
 

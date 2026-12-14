@@ -302,7 +302,7 @@ try {
 	assert.ok(afterDot.some(item => item.label === 'ToLower'));
 
 	const subtemplateLines = [
-		'{#} {name.#} {#localOld} {"#literal"} plain #text',
+		'{#} {name.#} {#localOld} {"#literal"} plain #text /* {comment.} {#hidden} */',
 		'Subtemplates:',
 		'{#localPet:[Local pet]}'
 	];
@@ -316,11 +316,12 @@ try {
 		const suggestions = await methodRequest('completion', 0, position);
 		assert.ok(suggestions.some(item => item.label === '#sharedPet'));
 	}
-	for (const literal of ['#literal', '#text']) {
+	for (const literal of ['#literal', '#text', '#hidden']) {
 		assert.equal(await methodRequest('completion', 0, subtemplateLines[0].indexOf(literal) + 1), null);
 	}
+	assert.equal(await methodRequest('completion', 0, subtemplateLines[0].indexOf('comment.') + 'comment.'.length), null);
 
-	const scopedLines = ['{#localOld} {name.#sharedPet()}', ...subtemplateLines.slice(1)];
+	const scopedLines = ['{#localOld} {name.#sharedPet()} {bad.}', ...subtemplateLines.slice(1)];
 	send({
 		jsonrpc: '2.0', method: 'textDocument/didChange',
 		params: { textDocument: { uri: documentUri, version: 7 }, contentChanges: [{ text: scopedLines.join('\r\n') }] }

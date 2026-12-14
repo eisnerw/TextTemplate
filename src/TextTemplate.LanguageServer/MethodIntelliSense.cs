@@ -16,6 +16,7 @@ internal sealed class MethodIntelliSense(string text, bool shared, IReadOnlySet<
         // Insert a temporary call in the prefix so the lexer can recognize the
         // method position even when the user has only typed the dot.
         string prefix = text[start..offset];
+        if ((isMethod || prefix.StartsWith('#')) && IsInComment(offset - 1)) return null;
         if (!isMethod)
         {
             if (!prefix.StartsWith('#')) return null;
@@ -54,6 +55,7 @@ internal sealed class MethodIntelliSense(string text, bool shared, IReadOnlySet<
 
     internal (MethodNames.Help Help, int Argument)? SignatureAt(int offset)
     {
+        if (IsInComment(offset - 1)) return null;
         var tokens = Lex(text[..offset]);
         if (tokens is null) return null;
         var frames = new Stack<Frame>();
@@ -104,6 +106,19 @@ internal sealed class MethodIntelliSense(string text, bool shared, IReadOnlySet<
     {
         try { return new TemplateLexer(new SourceText("", input), shared).Lex().Where(token => !token.IsTrivia).ToArray(); }
         catch (SyntaxException) { return null; }
+    }
+
+    private bool IsInComment(int offset)
+    {
+        if (offset < 0) return false;
+        try
+        {
+            return new TemplateLexer(new SourceText("", text), shared).Lex(offset).Any(token =>
+                token.IsTrivia && (token.Kind.Contains("COMMENT", StringComparison.Ordinal)
+                    || token.Kind.EndsWith("SLASH_STAR", StringComparison.Ordinal))
+                && offset >= token.Span.Offset && offset < token.Span.Offset + token.Span.Length);
+        }
+        catch (SyntaxException) { return false; }
     }
 
     private static bool IsNamePart(char character) => char.IsAsciiLetterOrDigit(character) || character == '_';

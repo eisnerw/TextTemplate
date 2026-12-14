@@ -78,7 +78,9 @@ public sealed class TemplateLexer(SourceText source, bool sharedTemplate = false
         ]
     };
 
-    public IReadOnlyList<SyntaxToken> Lex()
+    // A cursor query still matches against the full source so tokens that span
+    // the cursor retain their closing delimiters.
+    public IReadOnlyList<SyntaxToken> Lex(int? throughOffset = null)
     {
         var result = new List<SyntaxToken>();
         var stack = new Stack<Mode>();
@@ -97,6 +99,7 @@ public sealed class TemplateLexer(SourceText source, bool sharedTemplate = false
             var span = source.Span(offset, length);
             result.Add(new(selected.Kind, source.Normalized.Substring(offset, length), span, selected.Skip));
             offset += length;
+            if (throughOffset is int limit && span.Offset + span.Length > limit) break;
             if (selected.Push is { } next) { stack.Push(mode); mode = next; }
             if (selected.Pop)
             {

@@ -83,6 +83,9 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
         string input = text[..start] + probe + call + text[end..];
         var current = Parse(templateRoot, uri, path, category, input)
             ?? Parse(templateRoot, uri, path, category, input + "}");
+        if (current is null && RemoveDanglingMethodDots(input, category == "subtemplates") is { } repaired)
+            current = Parse(templateRoot, uri, path, category, repaired)
+                ?? Parse(templateRoot, uri, path, category, repaired + "}");
         if (current is not null)
         {
             var index = BuildIndex(templateRoot, current, path, extensionMethods);
@@ -97,6 +100,32 @@ internal sealed class WorkspaceIndex(string workspaceRoot, IReadOnlyDictionary<s
         foreach (var source in ReadWorkspaceSources(templateRoot, path, false))
             sharedIndex.Collect(source);
         return sharedIndex.SharedNames.Select(name => "#" + name);
+    }
+
+    private static string? RemoveDanglingMethodDots(string input, bool shared)
+    {
+        SyntaxToken[] tokens;
+        try
+        {
+            tokens = new TemplateLexer(new SourceText("", input), shared).Lex()
+                .Where(token => !token.IsTrivia).ToArray();
+        }
+        catch (SyntaxException) { return null; }
+
+        // Keep source offsets for the completion probe and preserve the
+        // receiver and its scope while a separate method call is being typed.
+        char[]? repaired = null;
+        for (int i = 1; i < tokens.Length - 1; i++)
+        {
+            if (tokens[i].Kind != "DOT"
+                || tokens[i - 1].Kind is not ("IDENTIFIER" or "RP" or "RBRACKET" or "QUOTE" or "APOSTROPHE")
+                || tokens[i + 1].Kind is not ("RBRACE" or "RP" or "COMMA" or "EOF"))
+                continue;
+            repaired ??= input.ToCharArray();
+            repaired[tokens[i].Span.Offset] = ' ';
+        }
+
+        return repaired is null ? null : new string(repaired);
     }
 
     private SymbolIndex BuildIndex(string templateRoot, SourceDocument current, string currentPath,
