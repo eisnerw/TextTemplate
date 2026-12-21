@@ -31,7 +31,10 @@ public sealed class ParserTests
         var info = new ProcessStartInfo("node")
         {
             WorkingDirectory = Root, RedirectStandardInput = true,
-            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            StandardInputEncoding = new System.Text.UTF8Encoding(false),
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8
         };
         info.ArgumentList.Add("tools/node-reference/parse-oracle.mjs");
         using var process = Process.Start(info)!;

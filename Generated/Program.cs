@@ -13,6 +13,12 @@ public static class GeneratedTemplateProgram
     {
         try
         {
+            // Redirected text uses UTF-8 without changing the Windows console code page.
+            if (Console.IsOutputRedirected)
+                Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true });
+            if (Console.IsErrorRedirected)
+                Console.SetError(new StreamWriter(Console.OpenStandardError(), new System.Text.UTF8Encoding(false)) { AutoFlush = true });
+
             string? template = null, dataFile = null, dataRoot = null;
             for (int i = 0; i < args.Length; i++)
             {
