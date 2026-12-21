@@ -11,13 +11,23 @@ using System.Text.RegularExpressions;
 public sealed class TemplateExtensions
 {
     private readonly Dictionary<string, Func<ExtensionCall, TemplateValue>> methods = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Action<ExtensionAnnotation>> annotations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Func<ValueLookup, TemplateValue>> values = new(StringComparer.Ordinal);
     public TemplateExtensions AddMethod(string name, Func<ExtensionCall, TemplateValue> method)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(method);
-        if (name.StartsWith('@')) throw new ArgumentException("Annotation overrides are not supported; register value functions with AddValueFunction.", nameof(name));
+        if (name.StartsWith('@')) throw new ArgumentException("Register custom annotations with AddAnnotation.", nameof(name));
         methods.Add(name, method);
+        return this;
+    }
+    public TemplateExtensions AddAnnotation(string name, Action<ExtensionAnnotation> annotation)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(annotation);
+        if (name.Length < 2 || !name.StartsWith('@') || IntrinsicAnnotations.Contains(name))
+            throw new ArgumentException("Use a custom annotation name beginning with '@'.", nameof(name));
+        annotations.Add(name, annotation);
         return this;
     }
     public TemplateExtensions AddValueFunction(string name, Func<ValueLookup, TemplateValue> function)
@@ -28,11 +38,13 @@ public sealed class TemplateExtensions
         return this;
     }
     internal bool TryMethod(string name, out Func<ExtensionCall, TemplateValue> method) => methods.TryGetValue(name, out method!);
+    internal bool TryAnnotation(string name, out Action<ExtensionAnnotation> annotation) => annotations.TryGetValue(name, out annotation!);
     internal bool TryValueFunction(string name, out Func<ValueLookup, TemplateValue> function) => values.TryGetValue(name, out function!);
     internal TemplateExtensions Snapshot()
     {
         var copy = new TemplateExtensions();
         foreach (var entry in methods) copy.methods.Add(entry.Key, entry.Value);
+        foreach (var entry in annotations) copy.annotations.Add(entry.Key, entry.Value);
         foreach (var entry in values) copy.values.Add(entry.Key, entry.Value);
         return copy;
     }
@@ -94,6 +106,26 @@ public sealed class ExtensionCall
     }
 }
 
+public sealed class ExtensionAnnotation
+{
+    internal EvaluationContext Scope { get; private set; }
+    internal ExtensionAnnotation(EvaluationContext context, Func<object?>[] arguments)
+    {
+        Scope = context;
+        Arguments = new(context, arguments);
+    }
+
+    public ExtensionArguments Arguments { get; }
+    public ExtensionContext Context => new(Scope);
+
+    public void SetMissingValue(string replacement) => Scope = Scope.WithMissingValue(replacement);
+    public void SetValueFunction(Func<ValueLookup, TemplateValue>? function) => Scope = Scope.WithValueFunction(function);
+
+    public void ReportError(string message,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0) => Scope.ReportError(message, file + ":" + line);
+}
+
 public sealed class ValueLookup
 {
     private readonly EvaluationContext context;
@@ -101,4 +133,12 @@ public sealed class ValueLookup
     public string Name { get; }
     public TemplateValue DefaultValue() => new(context, context.LookupDefault(Name));
     public override string ToString() => "Value lookup: " + Name;
+}
+
+// These legacy annotation names are reserved for the compiler and runtime.
+internal static class IntrinsicAnnotations
+{
+    internal static bool Contains(string name) => name is
+        "@BulletMode" or "@BulletStyle" or "@DateFormat" or "@DateTest" or "@Debug" or "@DefaultIndent" or
+        "@EncodeDataFor" or "@Falsy" or "@Include" or "@MissingValue" or "@MultilineStyle" or "@ValueFunction";
 }
