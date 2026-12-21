@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -17,8 +18,9 @@ def main():
                         help='Allow cases explicitly classified as external-resource; never allow output mismatches')
     args = parser.parse_args()
     output = args.output.resolve()
+    npm = shutil.which('npm') or 'npm'
     print('Build local Node reference', flush=True)
-    result = subprocess.run(['npm', 'run', 'build', '--prefix', 'tools/node-reference'], cwd=ROOT)
+    result = subprocess.run([npm, 'run', 'build', '--prefix', 'tools/node-reference'], cwd=ROOT)
     if result.returncode:
         return result.returncode
     built = ROOT / 'tools/node-reference/.build/provenance.json'
@@ -30,7 +32,7 @@ def main():
     stages = [
         ('Generate C#', ['dotnet', 'run', '--project', 'src/TextTemplate.Compiler', '--', '--root', 'reference', '--output', 'Generated']),
         ('Build standalone C#', ['dotnet', 'build', 'Generated', '--nologo']),
-        ('Node regressions', ['npm', 'test', '--prefix', 'tools/node-reference']),
+        ('Node regressions', [npm, 'test', '--prefix', 'tools/node-reference']),
         ('C# and A/B regressions', ['dotnet', 'test', 'tests/TextTemplate.Tests', '--nologo']),
     ]
     for name, command in stages:
