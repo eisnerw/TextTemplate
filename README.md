@@ -65,6 +65,12 @@ This builds the Node oracle, regenerates and builds `Generated/`, runs both test
 suites, and compares every reference template. Reports go to `artifacts/validation`
 (or `--output DIRECTORY`). Mismatches and test failures fail the run.
 
+To resume after the Node tests, run `python tools/validate.py --start-at csharp`.
+This runs the C# and A/B regressions followed by the collection comparison.
+Use `--start-at compare` for the comparison alone. Both reuse the local Node
+build after checking its recorded provenance and build it if missing. Run the
+full workflow after changing reference sources or dependencies.
+
 The equivalent individual steps are:
 
 ```bash

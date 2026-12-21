@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--start-at', choices=['csharp', 'compare'],
+                        help='Resume at C# and A/B regressions or the final collection comparison')
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts' / 'validation',
                         help='Directory for the collection comparison report')
     parser.add_argument('--allow-unavailable-resources', action='store_true',
@@ -19,22 +21,29 @@ def main():
     args = parser.parse_args()
     output = args.output.resolve()
     npm = shutil.which('npm') or 'npm'
-    print('Build local Node reference', flush=True)
-    result = subprocess.run([npm, 'run', 'build', '--prefix', 'tools/node-reference'], cwd=ROOT)
-    if result.returncode:
-        return result.returncode
-    built = ROOT / 'tools/node-reference/.build/provenance.json'
+    build = ROOT / 'tools/node-reference/.build'
+    built = build / 'provenance.json'
+    javascript = build / 'src/main-generated/javascript'
+    modules = ['TextTemplateInterpreter', 'Externals', 'TextTemplateLexer',
+               'TextTemplateParser', 'TextTemplateParserVisitor']
+    if not args.start_at or not built.is_file() or any(
+            not (javascript / f'{module}.js').is_file() for module in modules):
+        print('Build local Node reference', flush=True)
+        result = subprocess.run([npm, 'run', 'build', '--prefix', 'tools/node-reference'], cwd=ROOT)
+        if result.returncode:
+            return result.returncode
     expected = ROOT / 'tests/node-reference/golden/provenance.json'
     if json.loads(built.read_bytes()) != json.loads(expected.read_bytes()):
         print(f'Reference provenance mismatch. Compare {built} with {expected}.', file=sys.stderr)
         return 1
 
-    stages = [
+    stages = [] if args.start_at else [
         ('Generate C#', ['dotnet', 'run', '--project', 'src/TextTemplate.Compiler', '--', '--root', 'reference', '--output', 'Generated']),
         ('Build standalone C#', ['dotnet', 'build', 'Generated', '--nologo']),
         ('Node regressions', [npm, 'test', '--prefix', 'tools/node-reference']),
-        ('C# and A/B regressions', ['dotnet', 'test', 'tests/TextTemplate.Tests', '--nologo']),
     ]
+    if args.start_at != 'compare':
+        stages.append(('C# and A/B regressions', ['dotnet', 'test', 'tests/TextTemplate.Tests', '--nologo']))
     for name, command in stages:
         print('\n' + name, flush=True)
         result = subprocess.run(command, cwd=ROOT)
