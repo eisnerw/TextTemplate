@@ -1,4 +1,5 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readSource } from './source-text.mjs';
+import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -9,7 +10,7 @@ async function loadTemplateDirectory(directory) {
     .sort((a, b) => a.name.localeCompare(b.name));
   const entries = await Promise.all(files.map(async entry => [
     entry.name.slice(0, -'.template'.length),
-    await readFile(path.join(directory, entry.name), 'utf8'),
+    await readSource(path.join(directory, entry.name)),
   ]));
   return Object.fromEntries(entries);
 }
@@ -20,12 +21,12 @@ export async function loadFixtures(directory, { templateRoot } = {}) {
     const [templates, subtemplates, data] = await Promise.all([
       loadTemplateDirectory(path.join(templateRoot, 'templates')),
       loadTemplateDirectory(path.join(templateRoot, 'subtemplates')),
-      readFile(path.join(directory, 'data.json'), 'utf8').then(JSON.parse),
+      readSource(path.join(directory, 'data.json')).then(JSON.parse),
     ]);
     return { templates, subtemplates, data };
   }
   const entries = await Promise.all(['templates', 'subtemplates', 'data'].map(async name =>
-    [name, JSON.parse(await readFile(path.join(directory, name + '.json'), 'utf8'))]));
+    [name, JSON.parse(await readSource(path.join(directory, name + '.json')))]));
   return Object.fromEntries(entries);
 }
 

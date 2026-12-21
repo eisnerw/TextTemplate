@@ -264,6 +264,13 @@ and regex errors, scalar results, asynchronous delivery, and timeouts.
 
 golden/provenance.json records the original Git revision, SHA-256 hashes of the
 interpreter, grammar, Externals.ts, and all fixture files, plus tool versions.
+The build and fixture tests decode UTF-8, strip one leading BOM and convert
+CRLF to LF before hashing or using transferred text. Tabs, spaces, lone CRs,
+final newlines and escaped characters in JSON strings remain significant.
+Collection text goldens are stored as LF. Only the expected files undergo
+this conversion. Actual stdout and binary checksums are compared unchanged.
+Windows transfers require no golden refresh. Save files as UTF-8 in Notepad.
+
 Tests verify those hashes and build provenance. The original source revision is
 ccedefd87b012ff1173ee2f43323b6eb7c8bd268. Intentional baseline updates should be
 reviewed with their inputs and source hashes; tests never rewrite goldens.

@@ -1,12 +1,11 @@
+import { readSourceSync, sourceHash } from '../../tools/node-reference/source-text.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const golden = JSON.parse(readFileSync(new URL('golden/externals.json', import.meta.url)));
+const golden = JSON.parse(readSourceSync(new URL('golden/externals.json', import.meta.url)));
 function run(args) {
   const result = spawnSync(process.execPath, ['tools/node-reference/cli.mjs', ...args], {
     cwd: root, encoding: 'utf8', timeout: 15000,
@@ -19,8 +18,8 @@ function run(args) {
 
 test('externals methods, value functions, composition and annotation scope', () => {
   for (const [file, hash] of Object.entries(golden.inputs))
-    assert.equal(createHash('sha256').update(readFileSync(root + file)).digest('hex'), hash, file);
-  const provenance = JSON.parse(readFileSync(root + 'tools/node-reference/.build/provenance.json'));
+    assert.equal(sourceHash(root + file), hash, file);
+  const provenance = JSON.parse(readSourceSync(root + 'tools/node-reference/.build/provenance.json'));
   assert.deepEqual(provenance, golden.oracle);
   const result = run([...golden.args, '--report-json']);
   assert.equal(result.status, golden.exitCode, result.stderr);
@@ -28,7 +27,7 @@ test('externals methods, value functions, composition and annotation scope', () 
   const raw = run(golden.args);
   assert.equal(raw.status, 0, raw.stderr);
   assert.equal(raw.stdout, golden.report.result);
-  assert.equal(raw.stdout, readFileSync(new URL('collection-golden/externals.txt', import.meta.url), 'utf8'));
+  assert.equal(raw.stdout, readSourceSync(new URL('collection-golden/externals.txt', import.meta.url)));
 });
 
 for (const [script, message] of [
@@ -43,7 +42,7 @@ for (const [script, message] of [
   assert.deepEqual(report.errors.map(error => error.message), [message]);
 });
 
-const extensionCases = JSON.parse(readFileSync(new URL('externals-cases.json', import.meta.url)));
+const extensionCases = JSON.parse(readSourceSync(new URL('externals-cases.json', import.meta.url)));
 for (const item of extensionCases) test('external characterization: ' + item.name, async () => {
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

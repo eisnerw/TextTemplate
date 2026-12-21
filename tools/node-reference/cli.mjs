@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { readFile } from 'node:fs/promises';
+import { readSource } from './source-text.mjs';
 import { Console } from 'node:console';
 import { loadFixtures, resolveResource, deliverResource } from './resolver.mjs';
 
@@ -48,12 +48,12 @@ try {
       if (typeof loaded === 'object') ({ template: input, data } = loaded);
       else input = loaded;
     } else input = values['template-file'] !== undefined
-      ? await readFile(values['template-file'], 'utf8') : values['template-text'];
+      ? await readSource(values['template-file']) : values['template-text'];
     if (values.data !== undefined) {
       data = resolveResource(fixtures, '/data/' + encodeURIComponent(values.data));
       if (data?.error) { resourceFailure = true; console.error(data.error); }
     }
-    if (values['data-file'] !== undefined) data = JSON.parse(await readFile(values['data-file'], 'utf8'));
+    if (values['data-file'] !== undefined) data = JSON.parse(await readSource(values['data-file']));
     if (typeof input !== 'string') throw new Error('Template resource is not text');
     const { interpret } = await import('./.build/src/main-generated/javascript/TextTemplateInterpreter.js');
     const events = [];

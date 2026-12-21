@@ -223,7 +223,7 @@ public sealed class GenerationTests
                     Assert.True(expected.Exit == 0, name + " Node: " + expected.Error);
                     Assert.True(actual.Exit == 0, name + " C#: " + actual.Error);
                     string golden = File.ReadAllText(Path.Combine(repository, "tests/node-reference/collection-golden", name + ".txt"));
-                    Match(golden, expected.Output, name + " Node golden input=" + data);
+                    Match(golden.Replace("\r\n", "\n"), expected.Output, name + " Node golden input=" + data);
                     Match(expected.Output, actual.Output, name + " input=" + data);
                 }
                 catch (Exception error) { failures.Add(error.Message); }
@@ -736,7 +736,7 @@ public sealed class GenerationTests
             var regexProbe = Run("dotnet", root, "output/Standalone.dll", "--regex-probe", regexInputs);
             Assert.True(regexProbe.Exit == 0, regexProbe.Error);
             var nodeRegex = Run("node", Repository(), "-e", """
-                const inputs = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'));
+                const inputs = require(process.argv[1]);
                 process.stdout.write(JSON.stringify(inputs.map(item => {
                     const pattern = new RegExp(item.pattern, item.flags);
                     const first = pattern.test(item.text), second = pattern.test(item.text);

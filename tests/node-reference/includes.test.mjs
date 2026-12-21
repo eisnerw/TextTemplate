@@ -1,12 +1,13 @@
+import { readSourceSync } from '../../tools/node-reference/source-text.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const repository = fileURLToPath(new URL('../../', import.meta.url));
-const cases = JSON.parse(readFileSync(new URL('include-cases.json', import.meta.url)));
+const cases = JSON.parse(readSourceSync(new URL('include-cases.json', import.meta.url)));
 for (const item of cases) test('include characterization: ' + item.name, () => {
   const root = mkdtempSync(path.join(tmpdir(), 'texttemplate-include-'));
   try {

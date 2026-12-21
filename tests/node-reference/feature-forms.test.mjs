@@ -1,7 +1,6 @@
+import { readSourceSync, sourceHash } from '../../tools/node-reference/source-text.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,12 +20,12 @@ function run(args, expectedExit = 0) {
 }
 
 for (const name of ['indexing', 'joining', 'dateforms', 'regexforms', 'dateparsing', 'regexnames', 'includescopes', 'replacevalues']) test(name + ' reference template and provenance', () => {
-  const golden = JSON.parse(readFileSync(new URL('golden/' + name + '.json', import.meta.url)));
+  const golden = JSON.parse(readSourceSync(new URL('golden/' + name + '.json', import.meta.url)));
   for (const [file, hash] of Object.entries(golden.inputs))
-    assert.equal(createHash('sha256').update(readFileSync(path.join(root, file))).digest('hex'), hash, file);
-  assert.deepEqual(JSON.parse(readFileSync(path.join(root, 'tools/node-reference/.build/provenance.json'))), golden.oracle);
+    assert.equal(sourceHash(path.join(root, file)), hash, file);
+  assert.deepEqual(JSON.parse(readSourceSync(path.join(root, 'tools/node-reference/.build/provenance.json'))), golden.oracle);
   assert.deepEqual(JSON.parse(run([...golden.args, '--report-json'])), golden.report);
-  assert.equal(run(golden.args), readFileSync(new URL('collection-golden/' + name + '.txt', import.meta.url), 'utf8'));
+  assert.equal(run(golden.args), readSourceSync(new URL('collection-golden/' + name + '.txt', import.meta.url)));
 });
 
 

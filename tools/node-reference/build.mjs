@@ -1,3 +1,4 @@
+import { readSource } from './source-text.mjs';
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -37,8 +38,9 @@ if (sha256(await readFile(jar)) !== jarHash) throw new Error('ANTLR checksum mis
 const sources = {};
 for (const name of ['TextTemplateLexer.g4', 'TextTemplateParser.g4']) {
   const source = path.join(root, 'reference/grammar', name);
-  sources['reference/grammar/' + name] = sha256(await readFile(source));
-  await copyFile(source, path.join(build, 'grammar', name));
+  const text = await readSource(source);
+  sources['reference/grammar/' + name] = sha256(text);
+  await writeFile(path.join(build, 'grammar', name), text);
 }
 execFileSync(java, ['-jar', jar, '-Dlanguage=JavaScript',
   '-no-listener', '-visitor', '-o', output, 'TextTemplateLexer.g4', 'TextTemplateParser.g4'],
@@ -47,9 +49,9 @@ for (const [name, source] of [
   ['TextTemplateInterpreter', path.join(root, 'reference/typescript/TextTemplateInterpreter.ts')],
   ['Externals', path.join(root, 'reference/typescript/Externals.ts')],
 ]) {
-  const bytes = await readFile(source);
-  sources[name] = sha256(bytes);
-  const result = ts.transpileModule(bytes.toString('utf8'), {
+  const text = await readSource(source);
+  sources[name] = sha256(text);
+  const result = ts.transpileModule(text, {
     fileName: name + '.ts',
     compilerOptions: { target: ts.ScriptTarget.ES2016, module: ts.ModuleKind.ESNext },
     reportDiagnostics: true,
@@ -60,7 +62,7 @@ for (const [name, source] of [
   await writeFile(path.join(output, name + '.js'), result.outputText);
 }
 for (const name of ['data', 'templates', 'subtemplates']) {
-  sources['reference/fixtures/' + name + '.json'] = sha256(await readFile(path.join(root, 'reference/fixtures', name + '.json')));
+  sources['reference/fixtures/' + name + '.json'] = sha256(await readSource(path.join(root, 'reference/fixtures', name + '.json')));
 }
 await copyFile(path.join(root, 'reference/LICENSE.txt'), path.join(build, 'LICENSE.legacy.txt'));
 await writeFile(path.join(build, 'provenance.json'), JSON.stringify({

@@ -1,3 +1,4 @@
+import { readSourceSync, sourceHash } from '../../tools/node-reference/source-text.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -5,13 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { loadFixtures, resolveResource, deliverResource, browserResponse } from '../../tools/node-reference/resolver.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const cli = path.join(root, 'tools/node-reference/cli.mjs');
 const fixtures = await loadFixtures(path.join(root, 'reference/fixtures'));
-const cases = JSON.parse(readFileSync(new URL('cases.json', import.meta.url)));
+const cases = JSON.parse(readSourceSync(new URL('cases.json', import.meta.url)));
 function run(args) {
   const child = spawnSync(process.execPath, [cli, ...args], {
     cwd: tmpdir(), encoding: 'utf8', timeout: 15000,
@@ -30,7 +30,7 @@ function exact(actual, expected, inputs) {
     actual: actual.slice(Math.max(0, i - 35), i + 65) }));
 }
 for (const item of cases) test('legacy golden: ' + item.id, () => {
-  const expected = JSON.parse(readFileSync(new URL('golden/' + item.id + '.json', import.meta.url)));
+  const expected = JSON.parse(readSourceSync(new URL('golden/' + item.id + '.json', import.meta.url)));
   const child = run([...item.args, '--report-json']);
   assert.equal(child.status, expected.exitCode, child.stderr);
   const report = JSON.parse(child.stdout);
@@ -41,7 +41,7 @@ for (const item of cases) test('legacy golden: ' + item.id, () => {
 });
 
 test('legacy assertion successes and known failure remain explicit', () => {
-  const read = name => JSON.parse(readFileSync(new URL('golden/' + name + '.json', import.meta.url))).report;
+  const read = name => JSON.parse(readSourceSync(new URL('golden/' + name + '.json', import.meta.url))).report;
   assert.equal(read('legacy-tests').result, 'ALL TESTS PASSED');
   assert.match(read('legacy-doit-mismatch').result, /^ASSERT FAILURE:/);
   assert.equal(read('legacy-doit-mismatch').errors.length, 0);
@@ -136,8 +136,8 @@ test('status and interpreter console messages cannot contaminate stdout', () => 
 });
 
 test('build and golden provenance match current preserved sources', () => {
-  const expected = JSON.parse(readFileSync(new URL('golden/provenance.json', import.meta.url)));
-  const built = JSON.parse(readFileSync(path.join(root, 'tools/node-reference/.build/provenance.json')));
+  const expected = JSON.parse(readSourceSync(new URL('golden/provenance.json', import.meta.url)));
+  const built = JSON.parse(readSourceSync(path.join(root, 'tools/node-reference/.build/provenance.json')));
   assert.deepEqual(built, expected);
   assert.deepEqual(readFileSync(path.join(root, 'tools/node-reference/.build/LICENSE.legacy.txt')),
     readFileSync(path.join(root, 'reference/LICENSE.txt')));
@@ -145,7 +145,7 @@ test('build and golden provenance match current preserved sources', () => {
     const source = ['TextTemplateInterpreter', 'Externals'].includes(name)
       ? path.join(root, 'reference/typescript', name + '.ts')
       : path.join(root, name);
-    assert.equal(createHash('sha256').update(readFileSync(source)).digest('hex'), hash, name);
+    assert.equal(sourceHash(source), hash, name);
   }
 });
 
@@ -204,7 +204,7 @@ for (const item of cases) test('file collections match golden: ' + item.id, () =
       for (const [name, value] of Object.entries(fixtures[category]))
         writeFileSync(path.join(directory, category, name + '.template'), Array.isArray(value) ? value.join('\n') : value);
     }
-    const expected = JSON.parse(readFileSync(new URL('golden/' + item.id + '.json', import.meta.url)));
+    const expected = JSON.parse(readSourceSync(new URL('golden/' + item.id + '.json', import.meta.url)));
     const child = run([...item.args, '--template-root', directory, '--report-json']);
     assert.equal(child.status, expected.exitCode, child.stderr);
     exact(child.stdout, JSON.stringify(expected.report), item);

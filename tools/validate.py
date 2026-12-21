@@ -23,7 +23,7 @@ def main():
         return result.returncode
     built = ROOT / 'tools/node-reference/.build/provenance.json'
     expected = ROOT / 'tests/node-reference/golden/provenance.json'
-    if json.loads(built.read_text()) != json.loads(expected.read_text()):
+    if json.loads(built.read_bytes()) != json.loads(expected.read_bytes()):
         print(f'Reference provenance mismatch. Compare {built} with {expected}.', file=sys.stderr)
         return 1
 
