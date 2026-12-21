@@ -17,8 +17,17 @@ def main():
                         help='Allow cases explicitly classified as external-resource; never allow output mismatches')
     args = parser.parse_args()
     output = args.output.resolve()
+    print('Build local Node reference', flush=True)
+    result = subprocess.run(['npm', 'run', 'build', '--prefix', 'tools/node-reference'], cwd=ROOT)
+    if result.returncode:
+        return result.returncode
+    built = ROOT / 'tools/node-reference/.build/provenance.json'
+    expected = ROOT / 'tests/node-reference/golden/provenance.json'
+    if json.loads(built.read_text()) != json.loads(expected.read_text()):
+        print(f'Reference provenance mismatch. Compare {built} with {expected}.', file=sys.stderr)
+        return 1
+
     stages = [
-        ('Build Node reference', ['npm', 'run', 'build', '--prefix', 'tools/node-reference']),
         ('Generate C#', ['dotnet', 'run', '--project', 'src/TextTemplate.Compiler', '--', '--root', 'reference', '--output', 'Generated']),
         ('Build standalone C#', ['dotnet', 'build', 'Generated', '--nologo']),
         ('Node regressions', ['npm', 'test', '--prefix', 'tools/node-reference']),

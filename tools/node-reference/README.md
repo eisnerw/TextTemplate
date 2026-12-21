@@ -32,12 +32,10 @@ JavaScript from unchanged grammar copies, and transpiles without semantic edits.
 Generated files stay in ignored .build/. The legacy grammar emits two warnings
 about lexer rules that can match empty text; these are preserved.
 
-The adjacent ../texttemplate-editor checkout supplies its original TypeScript
-Externals.ts and Apache-2.0 LICENSE.txt. Override its location with
-TEXTTEMPLATE_LEGACY_ROOT. No compiled artifacts or configuration are copied from
-that checkout. The build copies its license into .build/LICENSE.legacy.txt.
-After building, execution uses only the local build, installed dependencies, and
-selected fixtures; the adjacent checkout is not required at runtime.
+The build reads both TypeScript files from `reference/typescript/` and copies
+the upstream MIT license from `reference/LICENSE.txt` to `.build/LICENSE.legacy.txt`.
+The upstream revision is pinned in `build.mjs`. No editor checkout or Git
+metadata is required to build or run the evaluator.
 
 Versions are intentionally pinned: ANTLR tool 4.9.3, JavaScript runtime 4.11.0,
 Moment 2.29.4, TypeScript transpiler 5.6.3. The first three reflect the legacy

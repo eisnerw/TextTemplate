@@ -69,12 +69,10 @@ extension. It restores the hook afterward. The example verifies string changes,
 unchanged numeric values, inheritance into nested blocks, clearing the hook with
 `@ValueFunction()`, and restoration outside the nested and outer scopes.
 
-Both lookups currently recognize only the exact name `test`; other names return
-null. Adding a new extension means adding a function and a lookup branch in the
-maintained `Externals.ts`, then rebuilding. There is no registration API. Do not
-edit `.build/Externals.js`: it is disposable transpiled output. Currently the build
-reads `Externals.ts` from the adjacent reference checkout; this example does not
-modify that read-only source.
+Both lookups recognize only the exact name `test` and return null for other
+names. The reference build transpiles the frozen `reference/typescript/Externals.ts`.
+There is no registration API in the legacy interpreter. Keep the reference source
+unchanged. The generated JavaScript under `.build/` is disposable.
 
 The example uses the existing extensions, not new implementations. It does not
 exercise overriding a built-in because the preserved Externals defines no such

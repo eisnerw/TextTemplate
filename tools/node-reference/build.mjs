@@ -7,7 +7,8 @@ import ts from 'typescript';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const build = fileURLToPath(new URL('.build/', import.meta.url));
-const legacy = path.resolve(process.env.TEXTTEMPLATE_LEGACY_ROOT || path.join(root, '../texttemplate-editor'));
+// Upstream eisnerw/texttemplate-editor revision preserved under reference/.
+const sourceCommit = 'ccedefd87b012ff1173ee2f43323b6eb7c8bd268';
 const output = path.join(build, 'src/main-generated/javascript');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const jar = path.join(build, 'antlr-4.9.3-complete.jar');
@@ -44,7 +45,7 @@ execFileSync(java, ['-jar', jar, '-Dlanguage=JavaScript',
 { cwd: path.join(build, 'grammar'), stdio: 'inherit' });
 for (const [name, source] of [
   ['TextTemplateInterpreter', path.join(root, 'reference/typescript/TextTemplateInterpreter.ts')],
-  ['Externals', path.join(legacy, 'src/main/typescript/Externals.ts')],
+  ['Externals', path.join(root, 'reference/typescript/Externals.ts')],
 ]) {
   const bytes = await readFile(source);
   sources[name] = sha256(bytes);
@@ -61,9 +62,9 @@ for (const [name, source] of [
 for (const name of ['data', 'templates', 'subtemplates']) {
   sources['reference/fixtures/' + name + '.json'] = sha256(await readFile(path.join(root, 'reference/fixtures', name + '.json')));
 }
-await copyFile(path.join(legacy, 'LICENSE.txt'), path.join(build, 'LICENSE.legacy.txt'));
+await copyFile(path.join(root, 'reference/LICENSE.txt'), path.join(build, 'LICENSE.legacy.txt'));
 await writeFile(path.join(build, 'provenance.json'), JSON.stringify({
-  sourceCommit: execFileSync('git', ['-C', legacy, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  sourceCommit,
   sources, antlrGenerator: '4.9.3', antlrRuntime: '4.11.0', moment: '2.29.4', typescript: ts.version,
 }, null, 2) + '\n');
 console.error('Built unchanged legacy interpreter and grammar in tools/node-reference/.build');

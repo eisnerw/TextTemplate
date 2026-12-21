@@ -19,8 +19,6 @@ Run the commands below from the repository root. Development and validation requ
 - Node.js 22 or later and npm (the reference tooling was tested with Node 24.22.0).
 - Python 3 for the collection comparison script.
 - Java capable of running ANTLR 4.9.3 to build the Node reference evaluator.
-- The original `texttemplate-editor` checkout at `../texttemplate-editor`, or its
-  location supplied through `TEXTTEMPLATE_LEGACY_ROOT`.
 
 Install the pinned Node dependencies:
 
@@ -28,11 +26,10 @@ Install the pinned Node dependencies:
 npm ci --ignore-scripts --prefix tools/node-reference
 ```
 
-The reference build reads `Externals.ts`, its license, and Git provenance from the
-adjacent checkout. Grammar files and the interpreter are preserved locally under
-`reference/`. The build downloads a checksum-pinned ANTLR tool on first use; it
-does not modify the reference checkout. Once built, the Node evaluator runs without
-that checkout.
+The reference build uses the preserved grammar, interpreter, `Externals.ts`
+and MIT license under `reference/`. No separate editor checkout is required.
+The build downloads a checksum-pinned ANTLR tool on first use. Validation
+checks the build provenance against the golden baseline before regenerating C#.
 
 The build honors `JAVA` or `JAVA_HOME`; otherwise it checks `PATH` and the
 current environment's `/usr/share/elasticsearch/jdk/bin/java`. To override discovery:

@@ -139,9 +139,11 @@ test('build and golden provenance match current preserved sources', () => {
   const expected = JSON.parse(readFileSync(new URL('golden/provenance.json', import.meta.url)));
   const built = JSON.parse(readFileSync(path.join(root, 'tools/node-reference/.build/provenance.json')));
   assert.deepEqual(built, expected);
+  assert.deepEqual(readFileSync(path.join(root, 'tools/node-reference/.build/LICENSE.legacy.txt')),
+    readFileSync(path.join(root, 'reference/LICENSE.txt')));
   for (const [name, hash] of Object.entries(expected.sources)) {
-    const source = name === 'TextTemplateInterpreter' ? path.join(root, 'reference/typescript/TextTemplateInterpreter.ts')
-      : name === 'Externals' ? path.join(process.env.TEXTTEMPLATE_LEGACY_ROOT || path.join(root, '../texttemplate-editor'), 'src/main/typescript/Externals.ts')
+    const source = ['TextTemplateInterpreter', 'Externals'].includes(name)
+      ? path.join(root, 'reference/typescript', name + '.ts')
       : path.join(root, name);
     assert.equal(createHash('sha256').update(readFileSync(source)).digest('hex'), hash, name);
   }
