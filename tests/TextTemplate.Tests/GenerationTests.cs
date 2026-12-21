@@ -14,6 +14,9 @@ public sealed class GenerationTests
         return path?.FullName ?? throw new InvalidOperationException("Repository not found.");
     }
     private static (int Exit, string Output, string Error) Run(string file, string directory, params string[] arguments)
+        => RunInTimeZone("UTC", file, directory, arguments);
+
+    private static (int Exit, string Output, string Error) RunInTimeZone(string? zone, string file, string directory, params string[] arguments)
     {
         var info = new ProcessStartInfo(file)
         {
@@ -22,7 +25,8 @@ public sealed class GenerationTests
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             StandardErrorEncoding = System.Text.Encoding.UTF8
         };
-        info.Environment["TZ"] = "UTC";
+        info.Environment["TZ"] = zone ?? "UTC";
+        info.Environment["TEXTTEMPLATE_TIMEZONE"] = zone;
         foreach (string argument in arguments) info.ArgumentList.Add(argument);
         using var process = Process.Start(info)!;
         var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
@@ -382,10 +386,7 @@ public sealed class GenerationTests
             Assert.True(build.Exit == 0, build.Output + build.Error);
             foreach (var item in cases.RootElement.EnumerateArray())
             {
-                (int Exit, string Output, string Error) RunCase(string file, string directory, params string[] arguments)
-                    => item.TryGetProperty("timezone", out var timezone)
-                        ? Run("env", directory, new[] { "TZ=" + timezone.GetString(), file }.Concat(arguments).ToArray())
-                        : Run(file, directory, arguments);
+                string zone = item.TryGetProperty("timezone", out var timezone) ? timezone.GetString()! : "UTC";
                 string name = item.GetProperty("name").GetString()!;
                 string resourceRoot = Path.Combine(root, "resources");
                 Directory.CreateDirectory(resourceRoot);
@@ -394,11 +395,20 @@ public sealed class GenerationTests
                         File.WriteAllText(Path.Combine(resourceRoot, resource.Name + ".json"), resource.Value.GetRawText());
                 string dataFile = Path.Combine(root, "data.json");
                 File.WriteAllText(dataFile, item.GetProperty("data").GetRawText());
-                var reference = RunCase("node", Repository(), "tools/node-reference/cli.mjs", "--template", name, "--template-root", root, "--data-file", dataFile);
+                var reference = RunInTimeZone(zone, "node", Repository(), "tools/node-reference/cli.mjs", "--template", name, "--template-root", root, "--data-file", dataFile);
                 int expectedExit = item.TryGetProperty("exitCode", out var exitCode) ? exitCode.GetInt32() : 0;
                 Assert.True(reference.Exit == expectedExit, reference.Error);
                 Match(item.GetProperty("expected").GetString()!, reference.Output, name + " reference");
-                var actual = RunCase("dotnet", root, "output/GeneratedTemplates.dll", "--template", name, "--data-file", dataFile, "--data-root", resourceRoot);
+                (int Exit, string Output, string Error) Render(string? overrideZone) =>
+                    RunInTimeZone(overrideZone, "dotnet", root, "output/GeneratedTemplates.dll", "--template", name, "--data-file", dataFile, "--data-root", resourceRoot);
+                var actual = Render(zone);
+                if (zone == "America/New_York" && expectedExit == 0)
+                {
+                    // Unset the override on a UTC host to exercise the generated default.
+                    var defaultZone = Render(null);
+                    Assert.True(defaultZone.Exit == 0, name + ": " + defaultZone.Error);
+                    Match(reference.Output, defaultZone.Output, name + " default time zone");
+                }
                 Assert.True(actual.Exit == expectedExit, name + ": " + actual.Error);
                 Match(expectedExit == 0 || item.TryGetProperty("preserveErrorOutput", out var preserve) && preserve.GetBoolean() ? reference.Output : "", actual.Output, name + " " + item.GetProperty("data").GetRawText());
             }

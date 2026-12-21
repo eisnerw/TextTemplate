@@ -5,6 +5,11 @@ internal sealed class TemplateDate(DateTimeOffset value, object? original, strin
 {
     internal object? Original { get; } = original;
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
+    // Windows does not use the process TZ variable for TimeZoneInfo.Local.
+    private static TimeZoneInfo LocalZone => Environment.GetEnvironmentVariable("TEXTTEMPLATE_TIMEZONE") is { Length: > 0 } zone
+        ? TimeZoneInfo.FindSystemTimeZoneById(zone)
+        : TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "Eastern Standard Time" : "America/New_York");
+
     internal static TemplateDate Create(object? raw, string? format, bool utc, string location)
     {
         DateTimeOffset parsed;
@@ -87,10 +92,10 @@ internal sealed class TemplateDate(DateTimeOffset value, object? original, strin
                     // JavaScript chooses the earlier occurrence during an overlap and
                     // advances through a gap using the offset preceding the transition.
                     DateTime valid = calendar;
-                    while (TimeZoneInfo.Local.IsInvalidTime(valid)) valid = valid.AddMinutes(-1);
-                    offset = TimeZoneInfo.Local.IsAmbiguousTime(valid)
+                    while (LocalZone.IsInvalidTime(valid)) valid = valid.AddMinutes(-1);
+                    offset = LocalZone.IsAmbiguousTime(valid)
                         ? EarlierOffset(valid)
-                        : TimeZoneInfo.Local.GetUtcOffset(valid);
+                        : LocalZone.GetUtcOffset(valid);
                 }
                 long utcTicks = calendar.Ticks - offset.Ticks;
                 if (utcTicks < DateTime.MinValue.Ticks || utcTicks > DateTime.MaxValue.Ticks)
@@ -102,7 +107,7 @@ internal sealed class TemplateDate(DateTimeOffset value, object? original, strin
         }
         catch (ArgumentOutOfRangeException error) { throw new InvalidOperationException(location + ": Invalid date.", error); }
         catch (OverflowException error) { throw new InvalidOperationException(location + ": Date is outside the supported range.", error); }
-        return new TemplateDate(utc ? parsed.ToUniversalTime() : parsed.ToLocalTime(), raw, format, utc);
+        return new TemplateDate(utc ? parsed.ToUniversalTime() : TimeZoneInfo.ConvertTime(parsed, LocalZone), raw, format, utc);
     }
     // These are characterized Moment/Node forms, not culture-dependent .NET parsing.
     private static string NormalizeText(string text)
@@ -192,7 +197,7 @@ internal sealed class TemplateDate(DateTimeOffset value, object? original, strin
     }
     private static TimeSpan EarlierOffset(DateTime calendar)
     {
-        TimeSpan[] offsets = TimeZoneInfo.Local.GetAmbiguousTimeOffsets(calendar);
+        TimeSpan[] offsets = LocalZone.GetAmbiguousTimeOffsets(calendar);
         return offsets[0] > offsets[1] ? offsets[0] : offsets[1];
     }
     private string CalendarFields() => value.ToString("yyyy-MM-dd'T'HH:mm:ss.fff", CultureInfo.InvariantCulture);
@@ -223,7 +228,7 @@ internal sealed class TemplateDate(DateTimeOffset value, object? original, strin
     internal string Render()
     {
         // JS toLocaleDateString uses local time even if the Moment wrapper is UTC.
-        if (format is null) return value.ToLocalTime().ToString("M/d/yyyy", English);
+        if (format is null) return TimeZoneInfo.ConvertTime(value, LocalZone).ToString("M/d/yyyy", English);
         string pattern = format.Length == 0 ? (utc ? "YYYY-MM-DD[T]HH:mm:ss[Z]" : "YYYY-MM-DD[T]HH:mm:ssZ") : format;
         string Expand(string token) => token switch
         {

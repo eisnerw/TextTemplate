@@ -101,6 +101,12 @@ hosts under UTC with explicit matching input data. It compares raw stdout bytes
 without whitespace or newline normalization. This script does **not** refresh the
 workspace's `Generated/` directory; that is why generation is a separate step above.
 
+The test harness passes the requested time zone to Node through `TZ` and to
+generated C# through `TEXTTEMPLATE_TIMEZONE`. Outside validation, generated C#
+defaults to New York time (`America/New_York`, including daylight saving) when
+`TEXTTEMPLATE_TIMEZONE` is unset or empty. Set it to another .NET time zone
+ID such as `UTC` to override the default.
+
 The output directory contains `report.json`, each host's exact output, and separate
 stderr diagnostics. The report records exit codes, byte counts, the first output
 mismatch, input and extension hashes, and Node oracle provenance.

@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 def run(command):
     try:
-        result = subprocess.run(command, cwd=REPO, env={**os.environ, 'TZ': 'UTC'},
+        result = subprocess.run(command, cwd=REPO, env={**os.environ, 'TZ': 'UTC', 'TEXTTEMPLATE_TIMEZONE': 'UTC'},
                                 capture_output=True, timeout=120)
         return result.returncode, result.stdout, result.stderr
     except subprocess.TimeoutExpired as error:
