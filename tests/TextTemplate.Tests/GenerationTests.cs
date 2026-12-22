@@ -119,6 +119,7 @@ public sealed class GenerationTests
                 {
                     public static void Main()
                     {
+                        Console.Out.NewLine = "\n";
                         using var data = JsonDocument.Parse("{\"name\":\"Alice\"}");
                         int calls = 0;
                         var extensions = new TemplateExtensions()
@@ -826,6 +827,7 @@ public sealed class GenerationTests
                 using System;
                 public static class Probe {
                     public static void Main() {
+                        Console.Out.NewLine = "\n";
                         Console.WriteLine(GeneratedTemplates.Render("safe"));
                         try { GeneratedTemplates.Render("stub"); }
                         catch (NotImplementedException e) { Console.Write(e.Message); }
