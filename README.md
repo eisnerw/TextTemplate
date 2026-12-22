@@ -16,7 +16,9 @@ diagnostics when reached.
 Run the commands below from the repository root. Development and validation require:
 
 - .NET 10 SDK.
-- Node.js 22 or later and npm (the reference tooling was tested with Node 24.22.0).
+- Node.js 22 or later and npm. For full Unicode parity, use the reference build
+  of Node 24.22.0 (Unicode 17.0, ICU 78.3). Other Unicode versions can change
+  casing and identifier rules. Check with `node -p "process.versions"`.
 - Python 3 for the collection comparison script.
 - Java capable of running ANTLR 4.9.3 to build the Node reference evaluator.
 

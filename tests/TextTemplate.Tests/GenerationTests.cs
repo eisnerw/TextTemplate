@@ -641,13 +641,18 @@ public sealed class GenerationTests
                         }
                         if (args.Length > 0 && args[0] == "--casing-probe") {
                             using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+                            using var dump = args.Length > 1 ? System.IO.File.CreateText(args[1]) : null;
                             for (int code = 0; code <= 0x10ffff; code++) {
                                 if (code >= 0xd800 && code <= 0xdfff) continue;
                                 string text = char.ConvertFromUtf32(code);
-                                string result = Builtins.ToUpper(text) + "|" + Builtins.ToLower(text) + "|" + (NodeIdentifiers.IsStart(code) ? "1" : "0") + (NodeIdentifiers.IsContinue(code) ? "1" : "0") + "\n";
-                                hash.AppendData(System.Text.Encoding.UTF8.GetBytes(result));
+                                string[] fields = [(string)Builtins.ToUpper(text), (string)Builtins.ToLower(text),
+                                    NodeIdentifiers.IsStart(code) ? "1" : "0", NodeIdentifiers.IsContinue(code) ? "1" : "0"];
+                                if (dump != null)
+                                    dump.Write(System.Text.Json.JsonSerializer.Serialize(fields) + "\n");
+                                else
+                                    hash.AppendData(System.Text.Encoding.UTF8.GetBytes(fields[0] + "|" + fields[1] + "|" + fields[2] + fields[3] + "\n"));
                             }
-                            Console.Write(Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
+                            if (dump == null) Console.Write(Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
                             return;
                         }
                         if (args.Length > 0 && args[0] == "--content-probe") {
@@ -737,17 +742,35 @@ public sealed class GenerationTests
             Assert.Equal("content-ok", contentProbe.Output);
             var casingProbe = Run("dotnet", root, "output/Standalone.dll", "--casing-probe");
             Assert.True(casingProbe.Exit == 0, casingProbe.Error);
-            var nodeCasing = Run("node", Repository(), "-e", """
-                const hash = require('node:crypto').createHash('sha256');
-                for (let code = 0; code <= 0x10ffff; code++) {
-                    if (code >= 0xd800 && code <= 0xdfff) continue;
-                    const text = String.fromCodePoint(code);
-                    hash.update(text.toUpperCase() + '|' + text.toLowerCase() + '|' + (/[$_\p{ID_Start}]/u.test(text) ? '1' : '0') + (/[$_\u200c\u200d\p{ID_Continue}]/u.test(text) ? '1' : '0') + '\n');
-                }
-                process.stdout.write(hash.digest('hex'));
-                """);
+            const string unicodeProbe = "tests/node-reference/unicode-probe.mjs";
+            var nodeCasing = Run("node", Repository(), unicodeProbe);
             Assert.True(nodeCasing.Exit == 0, nodeCasing.Error);
-            Assert.Equal(nodeCasing.Output, casingProbe.Output);
+            // Captured from the Node 24.22.0 / Unicode 17.0 / ICU 78.3 probe.
+            const string referenceHash = "347940009695f469898d820d91df674309179fa87176b2922ba7eb84fed81ad8";
+            if (nodeCasing.Output != referenceHash || casingProbe.Output != referenceHash)
+            {
+                var versions = Run("node", Repository(), "-p",
+                    "'Node ' + process.version + ', Unicode ' + process.versions.unicode + ', ICU ' + process.versions.icu");
+                string diagnosis = (nodeCasing.Output == referenceHash, casingProbe.Output == referenceHash) switch
+                {
+                    (false, true) => "Generated C# matches the baseline. Check the Node executable on PATH and its Unicode data.",
+                    (true, false) => "Node matches the baseline. Check the generated NodeCasing and NodeIdentifiers tables.",
+                    _ => "Both probes differ from the baseline. Check the runtime versions and probe inputs."
+                };
+                string differences = "Both live probes agree with each other.";
+                if (nodeCasing.Output != casingProbe.Output)
+                {
+                    string dump = Path.Combine(root, "unicode.jsonl");
+                    var write = Run("dotnet", root, "output/Standalone.dll", "--casing-probe", dump);
+                    Assert.True(write.Exit == 0, write.Error);
+                    var compare = Run("node", Repository(), unicodeProbe, dump);
+                    Assert.True(compare.Exit == 0, compare.Error);
+                    differences = compare.Output;
+                }
+                Assert.Fail($"Unicode casing and identifier mismatch. {diagnosis}\n" +
+                    $"Reference (Node 24.22.0, Unicode 17.0, ICU 78.3): {referenceHash}\n" +
+                    $"Installed ({versions.Output.Trim()}): {nodeCasing.Output}\nGenerated C#: {casingProbe.Output}\n{differences}");
+            }
             string regexInputs = Path.Combine(Repository(), "tests/node-reference/regex-engine-cases.json");
             var regexProbe = Run("dotnet", root, "output/Standalone.dll", "--regex-probe", regexInputs);
             Assert.True(regexProbe.Exit == 0, regexProbe.Error);
