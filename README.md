@@ -124,6 +124,27 @@ The previously skipped computed-include annotation-scope case is now enabled and
 covered by additional regressions; see [DESIGN.md section 11.3](DESIGN.md#113-known-compatibility-gap-found-during-fluent-boundary-testing).
 Passing the available tests does not establish parity for every language feature.
 
+## Pass data directly from C#
+
+Pass the initial data as the second argument to `GeneratedTemplates.Render`.
+These calls use the same data without a file or a manual conversion.
+
+```csharp
+string json = """{"firstName":"John","lastName":"Smith"}""";
+string fromJson = GeneratedTemplates.Render("simpledata", json);
+
+var person = new { firstName = "John", lastName = "Smith" };
+string fromObject = GeneratedTemplates.Render("simpledata", person);
+```
+
+The overload checks the runtime type, so a JSON string stored in an `object`
+variable still parses as JSON. Invalid JSON throws `JsonException`. You can
+also pass a POCO, dictionary, collection, `JsonDocument` or `JsonElement`.
+The caller owns any document passed in. Omitting `data` or passing `null`
+leaves the initial context empty. Object property names follow the default
+`System.Text.Json` rules. Use `[JsonPropertyName("firstName")]` to map a
+property named `FirstName` to the case-sensitive template key `firstName`.
+
 ## Resolve data from a C# host
 
 Pass a synchronous `resolveData` callback to `GeneratedTemplates.Render` to
@@ -144,8 +165,9 @@ The callback receives the original URL. It can return a different type for each
 URL, including JSON object or array text, a `JsonDocument`, a `JsonElement`,
 a POCO, a dictionary or a collection. Objects use the default `System.Text.Json`
 property names, so match the template's key casing or use `[JsonPropertyName]`.
-The host retains ownership of any returned document. The optional initial
-`data` argument remains a separate `JsonElement?`.
+The host retains ownership of any returned document. You can combine initial
+data and a resolver in one call, for example
+`GeneratedTemplates.Render("example", person, resolveData: ResolveData)`.
 
 Only evaluated contexts request data. Each render caches responses by exact
 URL across child contexts. A null return delegates to the existing

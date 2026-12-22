@@ -85,6 +85,11 @@ public sealed class GenerationTests
         Directory.CreateDirectory(Path.Combine(input, "subtemplates"));
         try
         {
+            const string greeting = "Hello {firstName}!";
+            File.WriteAllText(Path.Combine(input, "templates", "greeting.template"), greeting);
+            string personFile = Path.Combine(Repository(), "reference/data/simpledata.json");
+            var greetingNode = Run("node", Repository(), "tools/node-reference/cli.mjs", "--template-text", greeting, "--data-file", personFile);
+            Assert.True(greetingNode.Exit == 0, greetingNode.Error);
             const string script = "{'/data/people':[{firstName}]}|{'/data/people':[{firstName}]}";
             File.WriteAllText(Path.Combine(input, "templates", "people.template"), script);
             File.WriteAllText(Path.Combine(input, "templates", "remote.template"), "{'https://example.invalid/person':[{firstName}]}");
@@ -107,6 +112,26 @@ public sealed class GenerationTests
                 {
                     public static void Main(string[] args)
                     {
+                        string personJson = File.ReadAllText(args[1]);
+                        using var personDoc = JsonDocument.Parse(personJson);
+                        var person = JsonSerializer.Deserialize<Person>(personJson)!;
+                        object boxed = personJson;
+                        JsonElement? element = personDoc.RootElement;
+                        foreach (string rendered in new[] {
+                            GeneratedTemplates.Render("greeting", personJson),
+                            GeneratedTemplates.Render("greeting", boxed),
+                            GeneratedTemplates.Render("greeting", personDoc),
+                            GeneratedTemplates.Render("greeting", personDoc.RootElement),
+                            GeneratedTemplates.Render("greeting", element),
+                            GeneratedTemplates.Render("greeting", person),
+                            GeneratedTemplates.Render("greeting", new { person.firstName }),
+                            GeneratedTemplates.Render("greeting", new System.Collections.Generic.Dictionary<string, string> { ["firstName"] = person.firstName })
+                        })
+                            if (rendered != args[2]) throw new Exception("Unexpected greeting: " + rendered);
+                        if (GeneratedTemplates.Render("greeting", null) != GeneratedTemplates.Render("greeting"))
+                            throw new Exception("Null input changed rendering");
+                        try { GeneratedTemplates.Render("greeting", "{invalid"); throw new Exception("Invalid JSON accepted"); }
+                        catch (JsonException) { }
                         string json = File.ReadAllText(Path.Combine(args[0], "people.json"));
                         using var document = JsonDocument.Parse(json);
                         var people = JsonSerializer.Deserialize<Person[]>(json)!;
@@ -122,7 +147,7 @@ public sealed class GenerationTests
                             Console.Write(text);
                         }
                         Console.Write(GeneratedTemplates.Render("people", dataRoot: args[0], resolveData: _ => null));
-                        string remote = GeneratedTemplates.Render("remote", resolveData: url =>
+                        string remote = GeneratedTemplates.Render("remote", data: person, resolveData: url =>
                             url == "https://example.invalid/person" ? new Person("Ada") : null);
                         if (remote != "Ada") throw new Exception(remote);
                         if (GeneratedTemplates.Render("lazy", resolveData: _ => throw new Exception("Eager lookup")) != "safe")
@@ -135,7 +160,7 @@ public sealed class GenerationTests
                 """);
             var build = Run("dotnet", output, "build", "--nologo", "-p:StartupObject=Host", "-o", "bin-output");
             Assert.True(build.Exit == 0, build.Output + build.Error);
-            var actual = Run("dotnet", output, "bin-output/GeneratedTemplates.dll", input);
+            var actual = Run("dotnet", output, "bin-output/GeneratedTemplates.dll", input, personFile, greetingNode.Output);
             Assert.True(actual.Exit == 0, actual.Error);
             Match(string.Concat(Enumerable.Repeat(report.RootElement.GetProperty("result").GetString(), 6)), actual.Output, script);
         }

@@ -333,6 +333,14 @@ internal sealed class EvaluationContext
         foreach (Data item in items) results.Add(Intermediate(body(new EvaluationContext(this, item))));
         return new Arguments(results);
     }
+    internal static JsonElement FromHostData(object data) => data switch
+    {
+        JsonDocument document => document.RootElement.Clone(),
+        JsonElement element => element.Clone(),
+        string json => JsonSerializer.Deserialize<JsonElement>(json),
+        _ => JsonSerializer.SerializeToElement(data)
+    };
+
     // Cache the response per render, never the data context with its caller-specific parent.
     private JsonElement ResolveResource(string url)
     {
@@ -341,11 +349,9 @@ internal sealed class EvaluationContext
         JsonElement loaded = response switch
         {
             null => ReadResourceFile(url),
-            JsonDocument document => document.RootElement.Clone(),
-            JsonElement element => element.Clone(),
-            string text when text.TrimStart().StartsWith('{') || text.TrimStart().StartsWith('[')
-                => JsonSerializer.Deserialize<JsonElement>(text),
-            _ => JsonSerializer.SerializeToElement(response)
+            // Resource callbacks can also return plain text.
+            string text when text.AsSpan().TrimStart() is not ['{' or '[', ..] => JsonSerializer.SerializeToElement(text),
+            _ => FromHostData(response)
         };
         string name = url.StartsWith("/data/", StringComparison.Ordinal) ? Uri.UnescapeDataString(url[6..]) : url;
         if (loaded.ValueKind is JsonValueKind.Null or JsonValueKind.False ||
