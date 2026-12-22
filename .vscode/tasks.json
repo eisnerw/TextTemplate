@@ -43,6 +43,20 @@
       "dependsOn": "TextTemplate: Generate",
       "dependsOrder": "sequence",
       "problemMatcher": "$msCompile"
-    }    
+    },
+    {
+      "label": "TextTemplate: Build birthdays callback",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "tools/BirthdaysDebug/BirthdaysDebug.csproj",
+        "--configuration", "Debug",
+        "--nologo"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "TextTemplate: Generate",
+      "problemMatcher": "$msCompile"
+    }
   ]
 }

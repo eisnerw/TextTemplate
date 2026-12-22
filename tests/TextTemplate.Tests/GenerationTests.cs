@@ -77,6 +77,72 @@ public sealed class GenerationTests
     }
 
     [Fact]
+    public void HostDataResolverMatchesNodeAndCachesOnlyWithinOneRender()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "texttemplate-resolver-" + Guid.NewGuid().ToString("N"));
+        string input = Path.Combine(root, "input"), output = Path.Combine(root, "generated");
+        Directory.CreateDirectory(Path.Combine(input, "templates"));
+        Directory.CreateDirectory(Path.Combine(input, "subtemplates"));
+        try
+        {
+            const string script = "{'/data/people':[{firstName}]}|{'/data/people':[{firstName}]}";
+            File.WriteAllText(Path.Combine(input, "templates", "people.template"), script);
+            File.WriteAllText(Path.Combine(input, "templates", "remote.template"), "{'https://example.invalid/person':[{firstName}]}");
+            File.WriteAllText(Path.Combine(input, "templates", "lazy.template"), "{missing=>[{'/data/people':[{firstName}]}],[safe]}");
+            var node = Run("node", Repository(), "tools/node-reference/cli.mjs", "--template-text", script, "--report-json");
+            Assert.True(node.Exit == 0, node.Error);
+            using var report = JsonDocument.Parse(node.Output);
+            var resource = Assert.Single(report.RootElement.GetProperty("resources").EnumerateArray());
+            Assert.Equal("/data/people", resource.GetProperty("path").GetString());
+            File.WriteAllText(Path.Combine(input, "people.json"), resource.GetProperty("data").GetRawText());
+            Assert.Equal(0, Program.Main(["--root", input, "--output", output]));
+            Directory.CreateDirectory(Path.Combine(root, "Extensions"));
+            File.WriteAllText(Path.Combine(root, "Extensions", "Host.cs"), """
+                using System;
+                using System.IO;
+                using System.Text.Json;
+
+                public record Person(string firstName);
+                public static class Host
+                {
+                    public static void Main(string[] args)
+                    {
+                        string json = File.ReadAllText(Path.Combine(args[0], "people.json"));
+                        using var document = JsonDocument.Parse(json);
+                        var people = JsonSerializer.Deserialize<Person[]>(json)!;
+                        object[] responses = [json, document, document.RootElement, people, new { Result = json }];
+                        foreach (object response in responses)
+                        {
+                            int calls = 0;
+                            string text = GeneratedTemplates.Render("people", resolveData: url => {
+                                if (url != "/data/people" || ++calls != 1) throw new Exception(url);
+                                return response;
+                            });
+                            if (calls != 1) throw new Exception("Resolver was skipped");
+                            Console.Write(text);
+                        }
+                        Console.Write(GeneratedTemplates.Render("people", dataRoot: args[0], resolveData: _ => null));
+                        string remote = GeneratedTemplates.Render("remote", resolveData: url =>
+                            url == "https://example.invalid/person" ? new Person("Ada") : null);
+                        if (remote != "Ada") throw new Exception(remote);
+                        if (GeneratedTemplates.Render("lazy", resolveData: _ => throw new Exception("Eager lookup")) != "safe")
+                            throw new Exception("Unexpected branch");
+                        try { GeneratedTemplates.Render("people", resolveData: _ => new { error = "unavailable" }); }
+                        catch (InvalidOperationException e) when (e.Message == "unavailable") { return; }
+                        throw new Exception("Resource error ignored");
+                    }
+                }
+                """);
+            var build = Run("dotnet", output, "build", "--nologo", "-p:StartupObject=Host", "-o", "bin-output");
+            Assert.True(build.Exit == 0, build.Output + build.Error);
+            var actual = Run("dotnet", output, "bin-output/GeneratedTemplates.dll", input);
+            Assert.True(actual.Exit == 0, actual.Error);
+            Match(string.Concat(Enumerable.Repeat(report.RootElement.GetProperty("result").GetString(), 6)), actual.Output, script);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void HandwrittenExtensionsOverrideMethodsAndControlEvaluation()
     {
         string repository = Repository();

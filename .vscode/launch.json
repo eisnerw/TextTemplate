@@ -24,7 +24,16 @@
         "--data-root", "reference/data"
       ],
       "cwd": "${workspaceFolder}"
-    },    
+    },
+    {
+      "name": "Debug birthdays with callback",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "TextTemplate: Build birthdays callback",
+      "program": "${workspaceFolder}/tools/BirthdaysDebug/bin/Debug/net10.0/BirthdaysDebug.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
+    },
     {
       "name": "Test externals",
       "type": "coreclr",

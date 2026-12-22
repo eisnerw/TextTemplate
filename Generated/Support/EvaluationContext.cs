@@ -134,6 +134,8 @@ internal sealed class EvaluationContext
         => new EvaluationContext(this, Current) { valueFunction = function };
 
     private readonly string? dataRoot;
+    private readonly Func<string, object?>? resolveData;
+    private readonly Dictionary<string, JsonElement>? responses;
     private string? missingText;
     private TemplateRegex? falsy;
     private TemplateRegex? dateTest;
@@ -166,6 +168,8 @@ internal sealed class EvaluationContext
         reportError = parent.reportError;
         valueFunction = parent.valueFunction;
         dataRoot = parent.dataRoot;
+        resolveData = parent.resolveData;
+        responses = parent.responses;
         Locals = new(parent.Locals, StringComparer.Ordinal);
         imports = new(parent.imports, StringComparer.Ordinal);
         recursion = parent.recursion;
@@ -198,13 +202,15 @@ internal sealed class EvaluationContext
     }
     internal static TemplateContent Text(StructuredText text) => new(text.ToFragments());
 
-    internal EvaluationContext(JsonElement? data, Dictionary<string, Func<EvaluationContext, object?>> shared, string? dataRoot = null, Dictionary<string, Func<EvaluationContext, EvaluationContext>>? imports = null, TemplateExtensions? extensions = null, Action<string>? reportError = null)
+    internal EvaluationContext(JsonElement? data, Dictionary<string, Func<EvaluationContext, object?>> shared, string? dataRoot = null, Dictionary<string, Func<EvaluationContext, EvaluationContext>>? imports = null, TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null)
     {
         Extensions = (extensions ?? TemplateExtensionRegistration.Create()).Snapshot();
         this.reportError = reportError;
         Shared = shared;
         if (imports is not null) this.imports = new(imports, StringComparer.Ordinal);
         this.dataRoot = dataRoot;
+        this.resolveData = resolveData;
+        if (resolveData is not null) responses = new(StringComparer.Ordinal);
         if (data.HasValue && data.Value.ValueKind != JsonValueKind.Null) Current = ReadData(data.Value, null);
     }
     private static Data ReadData(JsonElement value, Data? parent)
@@ -327,6 +333,51 @@ internal sealed class EvaluationContext
         foreach (Data item in items) results.Add(Intermediate(body(new EvaluationContext(this, item))));
         return new Arguments(results);
     }
+    // Cache the response per render, never the data context with its caller-specific parent.
+    private JsonElement ResolveResource(string url)
+    {
+        if (responses is not null && responses.TryGetValue(url, out JsonElement cached)) return cached;
+        object? response = resolveData?.Invoke(url);
+        JsonElement loaded = response switch
+        {
+            null => ReadResourceFile(url),
+            JsonDocument document => document.RootElement.Clone(),
+            JsonElement element => element.Clone(),
+            string text when text.TrimStart().StartsWith('{') || text.TrimStart().StartsWith('[')
+                => JsonSerializer.Deserialize<JsonElement>(text),
+            _ => JsonSerializer.SerializeToElement(response)
+        };
+        string name = url.StartsWith("/data/", StringComparison.Ordinal) ? Uri.UnescapeDataString(url[6..]) : url;
+        if (loaded.ValueKind is JsonValueKind.Null or JsonValueKind.False ||
+            (loaded.ValueKind == JsonValueKind.String && loaded.GetString() == "") ||
+            (loaded.ValueKind == JsonValueKind.Number && loaded.GetDouble() == 0))
+            throw new InvalidOperationException("Data " + name + " not found");
+        if (loaded.ValueKind == JsonValueKind.Object && loaded.TryGetProperty("error", out JsonElement error))
+            throw new InvalidOperationException(error.ToString());
+        if (loaded.ValueKind == JsonValueKind.Object && loaded.TryGetProperty("Result", out JsonElement result) && result.ValueKind == JsonValueKind.String && result.GetString() != "")
+            loaded = JsonSerializer.SerializeToElement(result.GetString()!.Replace("\r", ""));
+        if (loaded.ValueKind == JsonValueKind.String && loaded.GetString() is string json && (json.StartsWith('{') || json.StartsWith('[')))
+            loaded = JsonSerializer.Deserialize<JsonElement>(json);
+        if (responses is not null) responses[url] = loaded;
+        return loaded;
+    }
+
+    private JsonElement ReadResourceFile(string url)
+    {
+        if (dataRoot is null)
+            throw new InvalidOperationException(resolveData is null
+                ? "Specify --data-root DIRECTORY to resolve " + url + "."
+                : "No data returned for " + url + ".");
+        if (!url.StartsWith("/data/", StringComparison.Ordinal) || url[6..].IndexOfAny(new[] { '/', '?', '#' }) >= 0)
+            throw new NotImplementedException("Unsupported resource path: " + url);
+        string name = Uri.UnescapeDataString(url[6..]);
+        if (name.Length == 0 || name is "." or ".." || name.IndexOfAny(new[] { '/', '\\' }) >= 0)
+            throw new InvalidOperationException("Invalid data resource name: " + name);
+        string path = Path.Combine(dataRoot, name + ".json");
+        if (!File.Exists(path)) throw new InvalidOperationException("Data " + name + " not found");
+        return JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(path));
+    }
+
     internal object? Context(object? value, Func<EvaluationContext, object?> body, Func<object?>? fallback = null, Func<EvaluationContext, object?>? replay = null)
     {
         value = Intermediate(value);
@@ -334,30 +385,7 @@ internal sealed class EvaluationContext
         {
             if (text.StartsWith('/') || text.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             {
-                if (dataRoot is null) throw new InvalidOperationException("Specify --data-root DIRECTORY to resolve " + text + ".");
-                if (!text.StartsWith("/data/", StringComparison.Ordinal) || text[6..].IndexOfAny(new[] { '/', '?', '#' }) >= 0)
-                    throw new NotImplementedException("Unsupported resource path: " + text);
-                string name = Uri.UnescapeDataString(text[6..]);
-                if (name.Length == 0 || name is "." or ".." || name.IndexOfAny(new[] { '/', '\\' }) >= 0)
-                    throw new InvalidOperationException("Invalid data resource name: " + name);
-                string path = Path.Combine(dataRoot, name + ".json");
-                if (!File.Exists(path)) throw new InvalidOperationException("Data " + name + " not found");
-                using JsonDocument resource = JsonDocument.Parse(File.ReadAllText(path));
-                JsonElement loaded = resource.RootElement;
-                if (loaded.ValueKind is JsonValueKind.Null or JsonValueKind.False ||
-                    (loaded.ValueKind == JsonValueKind.String && loaded.GetString() == "") ||
-                    (loaded.ValueKind == JsonValueKind.Number && loaded.GetDouble() == 0))
-                    throw new InvalidOperationException("Data " + name + " not found");
-                if (loaded.ValueKind == JsonValueKind.Object && loaded.TryGetProperty("error", out JsonElement error))
-                    throw new InvalidOperationException(error.ToString());
-                if (loaded.ValueKind == JsonValueKind.Object && loaded.TryGetProperty("Result", out JsonElement result) && result.ValueKind == JsonValueKind.String && result.GetString() != "")
-                    loaded = JsonSerializer.SerializeToElement(result.GetString()!.Replace("\r", ""));
-                if (loaded.ValueKind == JsonValueKind.String && loaded.GetString() is string json && (json.StartsWith('{') || json.StartsWith('[')))
-                {
-                    using JsonDocument nested = JsonDocument.Parse(json);
-                    value = ReadData(nested.RootElement, Current);
-                }
-                else value = ReadData(loaded, Current);
+                value = ReadData(ResolveResource(text), Current);
                 EvaluationContext loadedContext = new(this, (Data)value);
                 return replay is null ? body(loadedContext) : loadedContext.Context(replay(loadedContext), body, fallback);
             }

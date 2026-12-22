@@ -124,6 +124,35 @@ The previously skipped computed-include annotation-scope case is now enabled and
 covered by additional regressions; see [DESIGN.md section 11.3](DESIGN.md#113-known-compatibility-gap-found-during-fluent-boundary-testing).
 Passing the available tests does not establish parity for every language feature.
 
+## Resolve data from a C# host
+
+Pass a synchronous `resolveData` callback to `GeneratedTemplates.Render` to
+supply data for URL contexts without writing files. For example, the
+`birthdays` template requests `/data/famousBirthdays` from a subtemplate.
+
+```csharp
+var birthdays = new[] {
+    new { fname = "Ada", lname = "Lovelace", dob = "1815-12-10", isAlive = "0" },
+    new { fname = "Alan", lname = "Turing", dob = "1912-06-23", isAlive = "0" }
+};
+
+string text = GeneratedTemplates.Render("birthdays",
+    resolveData: url => url == "/data/famousBirthdays" ? birthdays : null);
+```
+
+The callback receives the original URL. It can return a different type for each
+URL, including JSON object or array text, a `JsonDocument`, a `JsonElement`,
+a POCO, a dictionary or a collection. Objects use the default `System.Text.Json`
+property names, so match the template's key casing or use `[JsonPropertyName]`.
+The host retains ownership of any returned document. The optional initial
+`data` argument remains a separate `JsonElement?`.
+
+Only evaluated contexts request data. Each render caches responses by exact
+URL across child contexts. A null return delegates to the existing
+`/data/<name>` file lookup when `dataRoot` is set. Without a fallback it raises
+an error. The host can also throw to reject a request. The runtime makes no
+HTTP requests. Match known URLs explicitly before calling external services.
+
 ## Run a single example in JavaScript
 
 After building the reference evaluator:
