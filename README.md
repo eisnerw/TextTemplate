@@ -19,6 +19,9 @@ Run the commands below from the repository root. Development and validation requ
 - Node.js 22 or later and npm. For full Unicode parity, use the reference build
   of Node 24.22.0 (Unicode 17.0, ICU 78.3). Other Unicode versions can change
   casing and identifier rules. Check with `node -p "process.versions"`.
+  The exhaustive probe warns when Node differs on another Unicode version
+  and generated C# matches the frozen baseline. C# mismatches, same-version
+  differences and template A/B mismatches still fail validation.
 - Python 3 for the collection comparison script.
 - Java capable of running ANTLR 4.9.3 to build the Node reference evaluator.
 

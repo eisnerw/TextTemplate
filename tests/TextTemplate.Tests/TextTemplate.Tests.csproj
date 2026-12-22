@@ -23,4 +23,12 @@
     <ProjectReference Include="..\..\src\TextTemplate.Legacy\TextTemplate.Legacy.csproj" />
   </ItemGroup>
 
+  <!-- VSTest hides console output for passing tests at normal verbosity. -->
+  <Target Name="ClearUnicodeWarning" BeforeTargets="VSTest">
+    <Delete Files="$(TargetDir)unicode-warning.txt" />
+  </Target>
+  <Target Name="ReportUnicodeWarning" AfterTargets="VSTest" Condition="Exists('$(TargetDir)unicode-warning.txt')">
+    <Warning Text="$([System.IO.File]::ReadAllText('$(TargetDir)unicode-warning.txt'))" />
+  </Target>
+
 </Project>
