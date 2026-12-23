@@ -31,7 +31,8 @@ def main():
         binary = Path(work) / 'bin'
         for command in [
             ['dotnet', 'run', '--project', 'src/TextTemplate.Compiler', '--', '--root', 'reference', '--output', str(generated)],
-            ['dotnet', 'build', str(generated), '--nologo', '-o', str(binary), '-p:TemplateExtensionsDirectory=' + str(REPO / 'Extensions')],
+            ['dotnet', 'build', 'src/TextTemplate.Runner', '--artifacts-path', str(Path(work) / 'artifacts'),
+             '-p:TemplateProject=' + str(generated / 'GeneratedTemplates.csproj'), '--nologo', '-o', str(binary), '-p:TemplateExtensionsDirectory=' + str(REPO / 'Extensions')],
         ]:
             code, stdout, stderr = run(command)
             if code:
@@ -48,7 +49,7 @@ def main():
             common += ['--data-file', str(initial)]
             commands = [
                 ['node', 'tools/node-reference/cli.mjs', *common, '--template-root', 'reference'],
-                ['dotnet', str(binary / 'GeneratedTemplates.dll'), *common, '--data-root', 'reference/data'],
+                ['dotnet', str(binary / 'TextTemplate.Runner.dll'), *common, '--data-root', 'reference/data'],
             ]
             results = [run(command) for command in commands]
             for label, (_, stdout, stderr) in zip(['node', 'csharp'], results):

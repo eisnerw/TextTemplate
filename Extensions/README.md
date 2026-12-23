@@ -1,6 +1,6 @@
 # Handwritten C# extensions
 
-These files compile into the generated executable. They are not generated from
+These files compile into the generated library. They are not generated from
 TypeScript and regeneration does not overwrite them. No TextTemplate assembly,
 JavaScript engine, parser, or ANTLR visitor is required at runtime.
 
@@ -10,7 +10,7 @@ From the repository root:
 
 ```sh
 dotnet run --project src/TextTemplate.Compiler -- --root reference --output Generated
-dotnet run --project Generated -- --template externals --data-file reference/data/externals.json
+dotnet run --project src/TextTemplate.Runner -- --template externals --data-file reference/data/externals.json
 ```
 
 `Externals.cs` implements the two legacy examples. `ExtensionRegistration.cs`
@@ -49,7 +49,7 @@ public static TemplateValue Surround(ExtensionCall call)
 ```
 
 Register with `.AddMethod("Surround", Surround)` and use
-`{name.Surround('<', '>')}`. Rebuild the executable after changing C#.
+`{name.Surround('<', '>')}`. Rebuild the library after changing C#.
 
 Names are case sensitive. Duplicate registrations in the same namespace throw.
 Methods, value functions, and annotations have separate namespaces. Ordinary method registrations

@@ -15,10 +15,12 @@ printf 'Hello {firstName}!' > /tmp/texttemplate-example/templates/hello.template
 # Emit an editable standalone project (default destination: Generated/):
 dotnet run --no-build --project src/TextTemplate.Compiler -- --root /tmp/texttemplate-example
 # Build and run without referencing any TextTemplate assembly:
-dotnet build Generated/GeneratedTemplates.csproj
+dotnet build src/TextTemplate.Runner
 printf '{"firstName":"Ada"}' > /tmp/texttemplate-input.json
-dotnet run --no-build --project Generated -- --template hello --data-file /tmp/texttemplate-input.json
+dotnet run --no-build --project src/TextTemplate.Runner -- --template hello --data-file /tmp/texttemplate-input.json
 ```
+
+See [generating a library for another solution](../../README.md#generate-a-library-for-another-solution) for `--project-name`, `--namespace`, and runner configuration.
 
 Generation currently implements a subset of execution semantics. The complete
 reference collection compiles, but templates that reach unfinished features throw
@@ -72,7 +74,7 @@ Built-in language methods use `Builtins.Join(...)`, with their entry points in
 Generated lookups use `IsTruthy(path)` for legacy truth checks and
 `MethodInput(path)` to collect a method input across current item contexts.
 Complex method inputs use the deferred `MethodInput(itemContext => ...)` overload.
-The executable accepts `--template NAME`, optional `--data-file FILE`, and
+The runner accepts `--template NAME`, optional `--data-file FILE`, and
 `--data-root DIRECTORY`; rendered
 text goes exactly to stdout, and execution errors go to stderr with exit code 1.
 
@@ -88,7 +90,7 @@ The original named data collection has also been expanded into
 `--data-file` option:
 
 ```sh
-dotnet run --no-build --project Generated -- \
+dotnet run --no-build --project src/TextTemplate.Runner -- \
   --template simpledata --data-file reference/data/nested.json
 ```
 
@@ -105,7 +107,7 @@ The singleton pet array collapses to an object as in the interpreter. Multiple p
 also work, including the three-pet fixture:
 
 ```sh
-dotnet run --project Generated -- --template simpledata --data-file reference/data/simpledata.json
+dotnet run --project src/TextTemplate.Runner -- --template simpledata --data-file reference/data/simpledata.json
 ```
 
 List items inherit definitions and annotations, retain parent links, and preserve
@@ -266,8 +268,7 @@ Generated source is intended to be read, edited, and optionally checked in:
 - `Support/TemplateContent.cs`: structured fragments with `Render()` and `ToString()` for final text.
 - `Support/TemplateUnit.cs`: short instance helpers such as `Get`, `Line`, and `InContext`.
 - `Support/EvaluationContext.cs`: inherited contexts and compatibility/composition helpers.
-- `Program.cs`: console host.
-- `GeneratedTemplates.csproj`: standalone .NET 10 executable with explicit source items.
+- `GeneratedTemplates.csproj`: standalone .NET 10 library with explicit source items.
 
 Subtemplate calls read as `ApplySubtemplate("anded", SubtemplateInput("formatPet"))`.
 `SubtemplateInput` collects the named subtemplate's results in the current item
@@ -347,7 +348,7 @@ resources are not supported. Missing or invalid files fail without publishing ou
 pass the directory as `GeneratedTemplates.Render(name, data, dataRoot)`.
 
 ```sh
-dotnet run --project Generated -- --template outline --data-root reference/data
+dotnet run --project src/TextTemplate.Runner -- --template outline --data-root reference/data
 ```
 
 Data loading is supported independently of outline formatting: outline may still
@@ -397,7 +398,7 @@ Run the reference example in either host:
 
 ```sh
 node tools/node-reference/cli.mjs --template countpredicate --template-root reference --data-file reference/data/countpredicate.json
-dotnet run --project Generated -- --template countpredicate --data-file reference/data/countpredicate.json
+dotnet run --project src/TextTemplate.Runner -- --template countpredicate --data-file reference/data/countpredicate.json
 ```
 
 Named template methods accept object/list receivers as `$0` and object/list
@@ -439,7 +440,7 @@ goldens, and the independent standalone regression test.
 
 ## Handwritten extensions
 
-Generated executables support registered C# methods and scoped `@ValueFunction`.
+Generated libraries support registered C# methods and scoped `@ValueFunction`.
 See [Extensions/README.md](../../../Extensions/README.md) for the typed API, runtime
 registration, deferred arguments, and build instructions. The parser does not
 need to know extension names. Handwritten sources stay outside Generated/.

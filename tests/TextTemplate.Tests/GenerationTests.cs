@@ -13,6 +13,13 @@ public sealed class GenerationTests
         while (path is not null && !File.Exists(Path.Combine(path.FullName, "TextTemplate.slnx"))) path = path.Parent;
         return path?.FullName ?? throw new InvalidOperationException("Repository not found.");
     }
+
+    private static (int Exit, string Output, string Error) BuildRunner(string directory,
+        string project = "GeneratedTemplates.csproj", params string[] properties)
+        => Run("dotnet", directory, ["build", Path.Combine(Repository(), "src/TextTemplate.Runner"),
+            "--nologo", "--artifacts-path", Path.Combine(directory, "obj/runner"), "-o", "bin/runner",
+            "-p:TemplateProject=" + Path.Combine(directory, project), .. properties]);
+
     private static (int Exit, string Output, string Error) Run(string file, string directory, params string[] arguments)
         => RunInTimeZone("UTC", file, directory, arguments);
 
@@ -53,8 +60,12 @@ public sealed class GenerationTests
             using var cases = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests/node-reference/externals-cases.json")));
             foreach (var item in cases.RootElement.EnumerateArray())
                 File.WriteAllText(Path.Combine(input, "templates", item.GetProperty("name").GetString() + ".template"), item.GetProperty("script").GetString());
-            Assert.Equal(0, Program.Main(["--root", input, "--output", output]));
-            var build = Run("dotnet", output, "build", "--nologo", "-p:TemplateExtensionsDirectory=" + Path.Combine(repository, "Extensions"));
+            Assert.Equal(0, Program.Main(["--root", input, "--output", output, "--project-name", "Documents", "--namespace", "Sample.Documents"]));
+            string extensions = Directory.CreateDirectory(Path.Combine(root, "Extensions")).FullName;
+            File.Copy(Path.Combine(repository, "Extensions/Externals.cs"), Path.Combine(extensions, "Externals.cs"));
+            File.WriteAllText(Path.Combine(extensions, "ExtensionRegistration.cs"),
+                "namespace Sample.Documents;\n" + File.ReadAllText(Path.Combine(repository, "Extensions/ExtensionRegistration.cs")));
+            var build = BuildRunner(output, "Documents.csproj", "-p:TemplateNamespace=Sample.Documents");
             Assert.True(build.Exit == 0, build.Output + build.Error);
             foreach (var item in cases.RootElement.EnumerateArray())
             {
@@ -62,7 +73,7 @@ public sealed class GenerationTests
                 string data = Path.Combine(root, "data.json");
                 File.WriteAllText(data, item.GetProperty("data").GetRawText());
                 var node = Run("node", repository, "tools/node-reference/cli.mjs", "--template-text", item.GetProperty("script").GetString()!, "--data-file", data);
-                var actual = Run("dotnet", output, "bin/Debug/net10.0/GeneratedTemplates.dll", "--template", name, "--data-file", data);
+                var actual = Run("dotnet", output, "bin/runner/TextTemplate.Runner.dll", "--template", name, "--data-file", data);
                 Assert.Equal(item.GetProperty("exitCode").GetInt32(), node.Exit);
                 Assert.Equal(node.Exit, actual.Exit);
                 var expected = item.GetProperty("expected");
@@ -158,7 +169,7 @@ public sealed class GenerationTests
                     }
                 }
                 """);
-            var build = Run("dotnet", output, "build", "--nologo", "-p:StartupObject=Host", "-o", "bin-output");
+            var build = Run("dotnet", output, "build", "--nologo", "-p:OutputType=Exe", "-p:StartupObject=Host", "-o", "bin-output");
             Assert.True(build.Exit == 0, build.Output + build.Error);
             var actual = Run("dotnet", output, "bin-output/GeneratedTemplates.dll", input, personFile, greetingNode.Output);
             Assert.True(actual.Exit == 0, actual.Error);
@@ -272,7 +283,7 @@ public sealed class GenerationTests
                     }
                 }
                 """);
-            var build = Run("dotnet", output, "build", "--nologo", "-p:StartupObject=Probe");
+            var build = Run("dotnet", output, "build", "--nologo", "-p:OutputType=Exe", "-p:StartupObject=Probe");
             Assert.True(build.Exit == 0, build.Output + build.Error);
             var actual = Run("dotnet", output, "bin/Debug/net10.0/GeneratedTemplates.dll");
             Assert.True(actual.Exit == 0, actual.Error);
@@ -303,10 +314,10 @@ public sealed class GenerationTests
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllText(path, file.Value);
             }
-            File.WriteAllText(Path.Combine(root, "GeneratedTemplates.csproj"), """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup></Project>""");
+            File.WriteAllText(Path.Combine(root, "GeneratedTemplates.csproj"), """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup></Project>""");
             foreach (string extension in Directory.GetFiles(Path.Combine(repository, "Extensions"), "*.cs"))
                 File.Copy(extension, Path.Combine(root, "Extension_" + Path.GetFileName(extension)));
-            var build = Run("dotnet", root, "build", "--nologo", "-o", "output");
+            var build = BuildRunner(root);
             Assert.True(build.Exit == 0, build.Output + build.Error);
             string emptyData = Path.Combine(root, "empty.json");
             File.WriteAllText(emptyData, "{}");
@@ -318,7 +329,7 @@ public sealed class GenerationTests
                 if (!File.Exists(data)) data = emptyData;
                 var expected = Run("node", repository, "tools/node-reference/cli.mjs", "--template", name,
                     "--template-root", "reference", "--data-file", data);
-                var actual = Run("dotnet", root, "output/GeneratedTemplates.dll", "--template", name,
+                var actual = Run("dotnet", root, "bin/runner/TextTemplate.Runner.dll", "--template", name,
                     "--data-file", data, "--data-root", Path.Combine(repository, "reference/data"));
                 try
                 {
@@ -383,12 +394,12 @@ public sealed class GenerationTests
                 Assert.True(code.IndexOf("internal TemplateContent Evaluate()", StringComparison.Ordinal) < 1000);
             }
             Assert.Contains("RegisterEach(definitions, \"formatPet\"", File.ReadAllText(Path.Combine(output, "Registration/Simple.cs")));
-            var build = Run("dotnet", output, "build", "--nologo");
+            var build = BuildRunner(output);
             Assert.True(build.Exit == 0, build.Output + build.Error);
             foreach (var entry in cases)
             {
                 var node = Run("node", repository, "tools/node-reference/cli.mjs", "--template", entry.Key, "--template-root", input);
-                var generated = Run("dotnet", output, "bin/Debug/net10.0/GeneratedTemplates.dll", "--template", entry.Key,
+                var generated = Run("dotnet", output, "bin/runner/TextTemplate.Runner.dll", "--template", entry.Key,
                     "--data-root", Path.Combine(repository, "reference/data"));
                 Assert.True(node.Exit == 0, entry.Key + ": " + node.Error);
                 Assert.True(generated.Exit == 0, entry.Key + ": " + generated.Error);
@@ -399,9 +410,9 @@ public sealed class GenerationTests
             string petsCode = File.ReadAllText(petsFile);
             Assert.Contains("a {type} named {name}", petsCode);
             File.WriteAllText(petsFile, petsCode.Replace("a {type} named {name}", "a {type} called {name}"));
-            build = Run("dotnet", output, "build", "--nologo");
+            build = BuildRunner(output);
             Assert.True(build.Exit == 0, build.Output + build.Error);
-            var edited = Run("dotnet", output, "bin/Debug/net10.0/GeneratedTemplates.dll", "--template", "withPets");
+            var edited = Run("dotnet", output, "bin/runner/TextTemplate.Runner.dll", "--template", "withPets");
             var expected = Run("node", repository, "tools/node-reference/cli.mjs", "--template-text",
                 cases["withPets"].Replace("a {type} named {name}", "a {type} called {name}"));
             Assert.True(edited.Exit == 0, edited.Error);
@@ -473,8 +484,8 @@ public sealed class GenerationTests
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllText(path, file.Value);
             }
-            File.WriteAllText(Path.Combine(root, "generated", "GeneratedTemplates.csproj"), """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup></Project>""");
-            var build = Run("dotnet", root, "build", "generated", "-o", "output", "--nologo");
+            File.WriteAllText(Path.Combine(root, "generated", "GeneratedTemplates.csproj"), """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup></Project>""");
+            var build = BuildRunner(root, "generated/GeneratedTemplates.csproj");
             Assert.True(build.Exit == 0, build.Output + build.Error);
             foreach (var item in cases.RootElement.EnumerateArray())
             {
@@ -492,7 +503,7 @@ public sealed class GenerationTests
                 Assert.True(reference.Exit == expectedExit, reference.Error);
                 Match(item.GetProperty("expected").GetString()!, reference.Output, name + " reference");
                 (int Exit, string Output, string Error) Render(string? overrideZone) =>
-                    RunInTimeZone(overrideZone, "dotnet", root, "output/GeneratedTemplates.dll", "--template", name, "--data-file", dataFile, "--data-root", resourceRoot);
+                    RunInTimeZone(overrideZone, "dotnet", root, "bin/runner/TextTemplate.Runner.dll", "--template", name, "--data-file", dataFile, "--data-root", resourceRoot);
                 var actual = Render(zone);
                 if (zone == "America/New_York" && expectedExit == 0)
                 {
@@ -624,18 +635,18 @@ public sealed class GenerationTests
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.WriteAllText(target, content);
             }
-            File.WriteAllText(Path.Combine(isolated, "Standalone.csproj"), """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup></Project>""");
-            var build = Run("dotnet", isolated, "build", "Standalone.csproj", "--nologo", "-o", "bin-output");
+            File.WriteAllText(Path.Combine(isolated, "Standalone.csproj"), """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup></Project>""");
+            var build = BuildRunner(isolated, "Standalone.csproj");
             Assert.True(build.Exit == 0, build.Output + build.Error);
             // Execution cannot read the templates: only generated code and supplied data remain.
             Directory.Delete(input, true);
             foreach (var name in cases.Keys)
             {
-                var actual = Run("dotnet", isolated, "bin-output/Standalone.dll", "--template", name, "--data-file", dataFile);
+                var actual = Run("dotnet", isolated, "bin/runner/TextTemplate.Runner.dll", "--template", name, "--data-file", dataFile);
                 Assert.True(actual.Exit == 0, name + ": " + actual.Error);
                 Match(expected[name], actual.Output, name);
             }
-            var deps = File.ReadAllText(Path.Combine(isolated, "bin-output", "Standalone.deps.json"));
+            var deps = File.ReadAllText(Path.Combine(isolated, "bin", "runner", "Standalone.deps.json"));
             Assert.DoesNotContain("TextTemplate", deps);
             // Extracted data files are actual input values, not the named fixture database.
             Assert.Contains("Support/TemplateContent.cs", generated.Files.Keys);
@@ -644,7 +655,7 @@ public sealed class GenerationTests
                 string fixture = Path.Combine(Repository(), "reference", "data", dataName + ".json");
                 var reference = Run("node", Repository(), "tools/node-reference/cli.mjs",
                     "--template-text", cases["greeting"], "--data-file", fixture);
-                var actual = Run("dotnet", isolated, "bin-output/Standalone.dll",
+                var actual = Run("dotnet", isolated, "bin/runner/TextTemplate.Runner.dll",
                     "--template", "greeting", "--data-file", fixture);
                 Assert.True(reference.Exit == 0, reference.Error);
                 Assert.True(actual.Exit == 0, actual.Error);
@@ -652,7 +663,7 @@ public sealed class GenerationTests
             }
             // Root lists project properties without repeating the whole root template.
             File.WriteAllText(dataFile, "[{\"firstName\":\"A\"},{\"firstName\":\"B\"}]");
-            var list = Run("dotnet", isolated, "bin-output/Standalone.dll", "--template", "greeting", "--data-file", dataFile);
+            var list = Run("dotnet", isolated, "bin/runner/TextTemplate.Runner.dll", "--template", "greeting", "--data-file", dataFile);
             Assert.Equal(0, list.Exit); Assert.Equal("Hello A, B!", list.Output);
         }
         finally { Directory.Delete(root, true); }
@@ -687,6 +698,7 @@ public sealed class GenerationTests
             Assert.DoesNotContain("CallNamed(", simpledata);
             Assert.DoesNotContain(parsed.Document!.Sources.Keys, key => key.Contains("/Unimplemented/"));
             File.WriteAllText(Path.Combine(root, "Generated.cs"), generated.Source);
+            File.Copy(Path.Combine(Repository(), "src/TextTemplate.Runner/Program.cs"), Path.Combine(root, "Runner.cs"));
             File.WriteAllText(Path.Combine(root, "Standalone.csproj"), """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><StartupObject>Probe</StartupObject></PropertyGroup></Project>""");
             // Compile every legacy template and subtemplate, including unfinished features.
             File.WriteAllText(Path.Combine(root, "Probe.cs"), """
@@ -948,13 +960,14 @@ public sealed class GenerationTests
             File.WriteAllText(Path.Combine(root, "templates", "other.template"), "Other");
             string output = Path.Combine(root, "Generated");
             Assert.Equal(0, Program.Main(["--root", root, "--output", output]));
+            Assert.False(File.Exists(Path.Combine(output, "Program.cs")));
             string unit = Path.Combine(output, "Templates", "Hello.cs");
             File.WriteAllText(unit, File.ReadAllText(unit).Replace("Hello ", "Welcome "));
-            var build = Run("dotnet", output, "build", "--nologo");
+            var build = BuildRunner(output);
             Assert.True(build.Exit == 0, build.Output + build.Error);
             string data = Path.Combine(root, "input.json");
             File.WriteAllText(data, """{"firstName":"Ada"}""");
-            var result = Run("dotnet", output, "bin/Debug/net10.0/GeneratedTemplates.dll", "--template", "hello", "--data-file", data);
+            var result = Run("dotnet", output, "bin/runner/TextTemplate.Runner.dll", "--template", "hello", "--data-file", data);
             Assert.Equal(0, result.Exit);
             Assert.Equal("Welcome Ada!", result.Output);
             var original = Directory.GetFiles(output, "*.cs", SearchOption.AllDirectories).ToDictionary(path => path, File.ReadAllText);
@@ -980,6 +993,9 @@ public sealed class GenerationTests
             Directory.CreateDirectory(Path.Combine(root, "templates")); Directory.CreateDirectory(Path.Combine(root, "subtemplates"));
             File.WriteAllText(Path.Combine(root, "templates", "hello.template"), "Hello {firstName}");
             string output = Path.Combine(root, "Generated.cs");
+            Assert.Equal(2, Program.Main(["--root", root, "--output", root, "--project-name", "../escape"]));
+            Assert.Equal(2, Program.Main(["--root", root, "--output", output, "--namespace", "Bad.class"]));
+            Assert.False(File.Exists(output));
             Assert.Equal(0, Program.Main(["--root", root, "--output", output]));
             Assert.Contains("public static class GeneratedTemplates", File.ReadAllText(output));
             string json = Path.Combine(root, "trees.json");

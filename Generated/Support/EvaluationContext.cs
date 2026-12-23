@@ -1106,4 +1106,3 @@ internal sealed class EvaluationContext
         return string.Join("\n", lines);
     }
 }
-

@@ -39,7 +39,7 @@ def main():
 
     stages = [] if args.start_at else [
         ('Generate C#', ['dotnet', 'run', '--project', 'src/TextTemplate.Compiler', '--', '--root', 'reference', '--output', 'Generated']),
-        ('Build standalone C#', ['dotnet', 'build', 'Generated', '--nologo']),
+        ('Build runner and library', ['dotnet', 'build', 'src/TextTemplate.Runner', '--nologo']),
         ('Node regressions', [npm, 'test', '--prefix', 'tools/node-reference']),
     ]
     if args.start_at != 'compare':

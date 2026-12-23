@@ -5,7 +5,7 @@ C# programs. Given the same scripts, subtemplates, and data, generated C# must
 reproduce the legacy TypeScript/JavaScript interpreter's output character for
 character, including whitespace, indentation, bullets, and numbering.
 
-The generated executable does not require TextTemplate assemblies, Node.js, or
+The generated library does not require TextTemplate assemblies, Node.js, or
 ANTLR at runtime. Node runs the unchanged legacy interpreter for comparison tests.
 The parser uses the existing language syntax; execution support is still being
 developed. Valid but unfinished features produce runtime `NotImplementedException`
@@ -47,16 +47,54 @@ export JAVA=/usr/share/elasticsearch/jdk/bin/java
 
 ```bash
 dotnet run --project src/TextTemplate.Compiler -- --root reference --output Generated
-dotnet build Generated
-dotnet run --no-build --project Generated -- \
+dotnet build src/TextTemplate.Runner
+dotnet run --no-build --project src/TextTemplate.Runner -- \
   --template externals --data-file reference/data/externals.json
 ```
 
 Generation refreshes the template sources and support code under `Generated/`.
 Treat that directory as disposable compiler output: regeneration overwrites edits
 to emitted files. Handwritten extensions live under `Extensions/` and are included
-in the generated project, compiling into the same executable. Regeneration does
+in the generated project, compiling into the same library. Regeneration does
 not overwrite those extension files.
+
+## Generate a library for another solution
+
+Use a dedicated output directory. The compiler writes a standalone .NET 10
+library and leaves solution files unchanged.
+
+```bash
+dotnet run --project src/TextTemplate.Compiler -- --root reference \
+  --output ../MySolution/DocumentTemplates \
+  --project-name DocumentTemplates --namespace MyCompany.DocumentTemplates
+```
+
+Reference `DocumentTemplates.csproj` from your application, then call the public API.
+
+```csharp
+using MyCompany.DocumentTemplates;
+
+string text = GeneratedTemplates.Render("simpledata", data);
+```
+
+The defaults are `Generated/GeneratedTemplates.csproj` and the global namespace.
+The namespace also applies to single-file C# output. The project includes C#
+files under the sibling `Extensions/` directory by default. Set the MSBuild
+property `TemplateExtensionsDirectory` to change that location.
+If you use the sample extensions with a custom namespace, add the same
+namespace declaration to the handwritten partial class in
+`Extensions/ExtensionRegistration.cs` (for example, `namespace MyCompany.DocumentTemplates;`).
+
+To test this example, point the runner's project reference at the library and
+import its namespace. Use an absolute project path for an external solution.
+
+```bash
+dotnet build src/TextTemplate.Runner \
+  -p:TemplateProject="$PWD/../MySolution/DocumentTemplates/DocumentTemplates.csproj" \
+  -p:TemplateNamespace=MyCompany.DocumentTemplates
+dotnet src/TextTemplate.Runner/bin/Debug/net10.0/TextTemplate.Runner.dll \
+  --template simpledata --data-file reference/data/simpledata.json
+```
 
 ## Full generation and validation workflow
 
@@ -84,7 +122,7 @@ npm run build --prefix tools/node-reference
 
 # Refresh and build the C# sources used for development.
 dotnet run --project src/TextTemplate.Compiler -- --root reference --output Generated
-dotnet build Generated
+dotnet build src/TextTemplate.Runner
 
 # Run Node reference regressions.
 npm test --prefix tools/node-reference
@@ -196,7 +234,7 @@ filtering, singleton data, missing values, and caller arguments:
 
 ```bash
 node tools/node-reference/cli.mjs --template countpredicate --template-root reference --data-file reference/data/countpredicate.json
-dotnet run --project Generated -- --template countpredicate --data-file reference/data/countpredicate.json
+dotnet run --project src/TextTemplate.Runner -- --template countpredicate --data-file reference/data/countpredicate.json
 ```
 
 Focused Node cases are in `tests/node-reference/count-predicate-cases.json` and are
@@ -210,7 +248,7 @@ Four additional reference templates exercise the implemented forms: `indexing`,
 
 ```bash
 node tools/node-reference/cli.mjs --template indexing --template-root reference --data-file reference/data/indexing.json
-dotnet run --project Generated -- --template indexing --data-file reference/data/indexing.json
+dotnet run --project src/TextTemplate.Runner -- --template indexing --data-file reference/data/indexing.json
 ```
 
 Substitute another example name in both the template and data arguments. Regenerate
@@ -241,7 +279,8 @@ decisions. This increment does not remove every runtime stub.
 | `reference/templates/`, `reference/subtemplates/`, `reference/data/` | Template collection, shared definitions, and input data |
 | `reference/grammar/`, `reference/typescript/`, `reference/fixtures/` | Preserved legacy grammar, interpreter sources, and original JSON fixtures |
 | `src/TextTemplate.Compiler/` | Handwritten parser and standalone C# emitter |
-| `Generated/` | Generated template logic, registration, support code, and executable project |
+| `Generated/` | Generated template logic, registration, support code, and library project |
+| `src/TextTemplate.Runner/` | Console host for testing generated libraries |
 | `Extensions/` | Handwritten C# method/value-function implementations and registration |
 | `tools/node-reference/` | Build and CLI host for the legacy Node evaluator |
 | `tools/parity/` | Reference-collection A/B comparison and reporting |

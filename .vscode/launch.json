@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "TextTemplate: Build generated project",
-      "program": "${workspaceFolder}/Generated/bin/Debug/net10.0/GeneratedTemplates.dll",
+      "program": "${workspaceFolder}/src/TextTemplate.Runner/bin/Debug/net10.0/TextTemplate.Runner.dll",
       "args": [
         "--template", "simpledata",
         "--data-file", "reference/data/simpledata.json"
@@ -18,7 +18,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "TextTemplate: Build generated project",
-      "program": "${workspaceFolder}/Generated/bin/Debug/net10.0/GeneratedTemplates.dll",
+      "program": "${workspaceFolder}/src/TextTemplate.Runner/bin/Debug/net10.0/TextTemplate.Runner.dll",
       "args": [
         "--template", "birthdays",
         "--data-root", "reference/data"
@@ -39,7 +39,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Build Generated (Debug)",
-      "program": "${workspaceFolder}/Generated/bin/Debug/net10.0/GeneratedTemplates.dll",
+      "program": "${workspaceFolder}/src/TextTemplate.Runner/bin/Debug/net10.0/TextTemplate.Runner.dll",
       "args": [
         "--template",
         "outline",

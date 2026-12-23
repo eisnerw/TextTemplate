@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>Library</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -10,7 +10,6 @@
     <Compile Include="GeneratedTemplates.cs" />
     <Compile Include="Includes/Common.cs" />
     <Compile Include="Includes/DoInclude.cs" />
-    <Compile Include="Program.cs" />
     <Compile Include="Registration/Birthdays.cs" />
     <Compile Include="Registration/Bullets.cs" />
     <Compile Include="Registration/Countpredicate.cs" />
