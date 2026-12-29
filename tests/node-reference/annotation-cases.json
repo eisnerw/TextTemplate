@@ -10,5 +10,29 @@
     "script": "{[hello].@MultilineStyle()}",
     "data": {},
     "expected": "hello"
+  },
+  {
+    "name": "missing-value-from-data",
+    "script": "{[{absent}|{[{other}].@MissingValue(fallback)}|{last}].@MissingValue('outer')}",
+    "data": {"fallback": "none {key}"},
+    "expected": "outer|none other|outer"
+  },
+  {
+    "name": "missing-value-clear",
+    "script": "{[start\n{[X{absent}Y].@MissingValue()}\n{last}].@MissingValue('outer')}",
+    "data": {},
+    "expected": "start\nouter"
+  },
+  {
+    "name": "missing-value-falsy-data",
+    "script": "{[X{absent}Y].@MissingValue(zero)}|{[X{absent}Y].@MissingValue(flag)}",
+    "data": {"zero": 0, "flag": false},
+    "expected": "X0Y|XfalseY"
+  },
+  {
+    "name": "missing-value-unused-number",
+    "script": "{[ok].@MissingValue(number)}",
+    "data": {"number": 42},
+    "expected": "ok"
   }
 ]

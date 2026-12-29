@@ -31,10 +31,27 @@ message. These edge cases are excluded from the completion backlog; the marker
 is an error, not successful rendered template output. Invalid supported inputs
 continue to report invalid-date errors.
 
+## Implementation order
+
+1. Characterize each dynamic annotation argument with Node, then extend the
+   emitter and compare standalone output, including nested scope and resets.
+2. Exercise include layouts and chains, tracking definition visibility and
+   annotation inheritance across each call.
+3. Classify short Case forms, non-object contexts and structured composition
+   by reference output or failure. Cover valid forms and preserve observed errors.
+4. Audit remaining fallbacks against grammar productions and registered methods.
+5. Resolve the diagnostics and ToJson design questions below before implementing
+   those features. Run full validation and review regenerated sources.
+
 ## Execution coverage still to finish
 
-- [ ] Dynamic annotation arguments still restricted by the emitter, including
-  multiline/bullet styles, missing-value replacements, and falsy patterns.
+- [x] `@MissingValue(field)` for string data with `{key}` substitution, zero and
+  false, nested scope, unused numeric replacements, and `@MissingValue()` reset.
+- [ ] Remaining dynamic annotation arguments include multiline/bullet styles,
+  falsy patterns and computed missing-value replacements. In Node,
+  `{[X{absent}Y].@MissingValue(fallback.ToLower())}` with `fallback` set to
+  `"NONE"` renders an empty string. Check method evaluation separately from
+  plain field lookup.
 - [ ] Additional include-unit layouts and include chains that still emit stubs.
 - [ ] Too-short Case forms, non-object contexts, and remaining non-scalar
   composition paths. Separate valid legacy behavior from genuine input errors.

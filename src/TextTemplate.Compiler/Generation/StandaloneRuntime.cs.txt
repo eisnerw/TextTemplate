@@ -127,7 +127,7 @@ internal sealed class EvaluationContext
     private readonly string? dataRoot;
     private readonly Func<string, object?>? resolveData;
     private readonly Dictionary<string, JsonElement>? responses;
-    private string? missingText;
+    private object? missingText;
     private TemplateRegex? falsy;
     private TemplateRegex? dateTest;
     private string? encoding;
@@ -141,7 +141,15 @@ internal sealed class EvaluationContext
     private readonly BulletState bulletState = new();
     // Preserve styles on each multiline value until its insertion point is known.
     internal IReadOnlyList<string>? MultilineStyle { get; private set; }
-    private Missing MissingValue(string key) => new(key, missingText?.Replace("{key}", key));
+    // The interpreter only attempts replacement when a lookup actually misses.
+    private Missing MissingValue(string key) => new(key, missingText switch
+    {
+        null => null,
+        false => "false",
+        0d => "0",
+        string text => text.Replace("{key}", key),
+        _ => throw new InvalidOperationException("@MissingValue replacement must be a string.")
+    });
     internal readonly Data? Current;
     internal readonly Dictionary<string, Func<EvaluationContext, object?>> Shared;
     private Dictionary<string, Func<EvaluationContext, EvaluationContext>> imports = new(StringComparer.Ordinal);
@@ -550,10 +558,10 @@ internal sealed class EvaluationContext
         child.MultilineStyle = styles.Length == 0 ? null : Array.AsReadOnly((string[])styles.Clone());
         return child;
     }
-    internal EvaluationContext WithMissingValue(string replacement)
+    internal EvaluationContext WithMissingValue(object? replacement = null)
     {
         EvaluationContext child = new EvaluationContext(this, Current);
-        child.missingText = replacement;
+        child.missingText = replacement is Multiline ? Compose(replacement) : replacement;
         return child;
     }
     internal EvaluationContext ApplyAnnotation(string name, Func<EvaluationContext, object?>[] arguments, string location)

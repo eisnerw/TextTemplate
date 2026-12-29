@@ -314,9 +314,19 @@ public sealed class CSharpEmitter
             return (lambda ? context + " => " : "") + context + ".ApplyAnnotation(" + Quote(name) +
                 ", [" + string.Join(", ", args.Select(DeferredArgument)) + "], SourceLocation())";
         }
-        if (args.Count != 1 || args[0].Kind != SyntaxKind.String) return null;
-        string value = DecodeString(args[0].Value!);
-        if (call.Value == "@MissingValue") return (lambda ? context + " => " : "") + context + ".WithMissingValue(" + Quote(value) + ")";
+        if (call.Value == "@MissingValue")
+        {
+            string? replacement = args switch
+            {
+                [] => "",
+                [{ Kind: SyntaxKind.String } literal] => Quote(DecodeString(literal.Value!)),
+                [{ Kind: SyntaxKind.Identifier } key] when !key.Value!.StartsWith('@') =>
+                    context + ".Lookup(" + Quote(key.Value!) + ")",
+                _ => null
+            };
+            if (replacement is not null)
+                return (lambda ? context + " => " : "") + context + ".WithMissingValue(" + replacement + ")";
+        }
         return null;
     }
 
