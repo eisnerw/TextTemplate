@@ -34,5 +34,43 @@
     "script": "{[ok].@MissingValue(number)}",
     "data": {"number": 42},
     "expected": "ok"
+  },
+  {
+    "name": "missing-value-method-no-default",
+    "script": "{[X{absent}Y].@MissingValue(fallback.ToLower())}",
+    "data": {"fallback": "NONE"},
+    "expected": ""
+  },
+  {
+    "name": "missing-value-method",
+    "script": "{[{absent}].@MissingValue('before').@MissingValue(fallback.ToLower())}",
+    "data": {
+      "fallback": "NONE"
+    },
+    "expected": "before"
+  },
+  {
+    "name": "missing-value-inline",
+    "script": "{[{absent}].@MissingValue('before').@MissingValue([prefix {fallback}])}",
+    "data": {
+      "fallback": "NONE"
+    },
+    "expected": "prefix NONE"
+  },
+  {
+    "name": "missing-value-skipped",
+    "script": "{[{absent}].@MissingValue('before').@MissingValue([{flag=>[{fallback.ToLower()}],[plain]}])}",
+    "data": {
+      "fallback": "NONE"
+    },
+    "expected": "plain"
+  },
+  {
+    "name": "missing-value-selected",
+    "script": "{[{absent}].@MissingValue('before').@MissingValue([{fallback=>[{fallback.ToLower()}],[plain]}])}",
+    "data": {
+      "fallback": "NONE"
+    },
+    "expected": "before"
   }
 ]

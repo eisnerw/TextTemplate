@@ -47,11 +47,12 @@ continue to report invalid-date errors.
 
 - [x] `@MissingValue(field)` for string data with `{key}` substitution, zero and
   false, nested scope, unused numeric replacements, and `@MissingValue()` reset.
-- [ ] Remaining dynamic annotation arguments include multiline/bullet styles,
-  falsy patterns and computed missing-value replacements. In Node,
-  `{[X{absent}Y].@MissingValue(fallback.ToLower())}` with `fallback` set to
-  `"NONE"` renders an empty string. Check method evaluation separately from
-  plain field lookup.
+- [x] Computed `@MissingValue` with inline text, field interpolation and method
+  calls. When a method executes in the argument, the interpreter restores a copy
+  of the annotations and keeps the previous replacement. A method in a skipped
+  branch has no effect.
+- [ ] Remaining dynamic annotation arguments include multiline/bullet styles
+  and falsy patterns. Audit other argument forms against the grammar.
 - [ ] Additional include-unit layouts and include chains that still emit stubs.
 - [ ] Too-short Case forms, non-object contexts, and remaining non-scalar
   composition paths. Separate valid legacy behavior from genuine input errors.

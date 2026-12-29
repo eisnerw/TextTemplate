@@ -322,6 +322,8 @@ public sealed class CSharpEmitter
                 [{ Kind: SyntaxKind.String } literal] => Quote(DecodeString(literal.Value!)),
                 [{ Kind: SyntaxKind.Identifier } key] when !key.Value!.StartsWith('@') =>
                     context + ".Lookup(" + Quote(key.Value!) + ")",
+                [{ Kind: SyntaxKind.Call or SyntaxKind.InlineTemplate } expression] when source is not null =>
+                    "() => " + context + ".Each(ForItem(item => item." + Emit(expression, source) + "()))",
                 _ => null
             };
             if (replacement is not null)

@@ -567,6 +567,14 @@ internal sealed class EvaluationContext
         child.MultilineStyle = styles.Length == 0 ? null : Array.AsReadOnly((string[])styles.Clone());
         return child;
     }
+    internal EvaluationContext WithMissingValue(Func<object?> evaluate)
+    {
+        int before = invocations.Value;
+        object? replacement = Intermediate(evaluate());
+        // As with Include, a nested invocation restores a copy of the annotations.
+        // The replacement then affects only the discarded original.
+        return before == invocations.Value ? WithMissingValue(replacement) : this;
+    }
     internal EvaluationContext WithMissingValue(object? replacement = null)
     {
         EvaluationContext child = new EvaluationContext(this, Current);
