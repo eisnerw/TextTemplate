@@ -134,7 +134,7 @@ internal sealed class EvaluationContext
     private string? dateFormat;
     private string? dateFormatMode;
     private string dateLocation = "date annotation";
-    private IReadOnlyList<string>? bulletStyles;
+    private IReadOnlyList<object>? bulletStyles;
     private string bulletMode = "implicit";
     private string? defaultIndent;
     private sealed class BulletState { internal BulletIndent? Current; }
@@ -468,10 +468,32 @@ internal sealed class EvaluationContext
         => Condition(value) && !(falsy?.Test(Builtins.JsString(value)) ?? false);
     internal sealed record Bullet(string Marker, string? DefaultIndent);
     internal Bullet CreateBullet(string marker) => new(marker, defaultIndent);
+    internal EvaluationContext WithBulletStyle(Func<object?[]> evaluate)
+    {
+        int before = invocations.Value;
+        object[] styles = Array.ConvertAll(evaluate(), value =>
+        {
+            object? style = Intermediate(value);
+            return style is string or double or bool ? style
+                : throw new InvalidOperationException("ERROR: invalid argument for bullet style");
+        });
+        return before == invocations.Value ? SetBulletStyles(styles) : this;
+    }
+    internal EvaluationContext WithMultilineStyle(Func<object?[]> evaluate)
+    {
+        int before = invocations.Value;
+        string[] styles = Array.ConvertAll(evaluate(), value => Intermediate(value) as string
+            ?? throw new InvalidOperationException("ERROR: invalid argument for multiline style"));
+        // A nested invocation restores the active annotations, but validation still runs.
+        EvaluationContext styled = WithMultilineStyle(styles);
+        return before == invocations.Value ? styled : this;
+    }
     internal EvaluationContext WithBulletStyle(params string[] styles)
+        => SetBulletStyles((string[])styles.Clone());
+    private EvaluationContext SetBulletStyles(object[] styles)
     {
         EvaluationContext child = new(this, Current);
-        child.bulletStyles = Array.AsReadOnly((string[])styles.Clone());
+        child.bulletStyles = Array.AsReadOnly(styles);
         return child;
     }
     internal EvaluationContext WithBulletMode(string mode)

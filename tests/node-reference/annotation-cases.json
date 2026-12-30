@@ -72,5 +72,89 @@
       "fallback": "NONE"
     },
     "expected": "before"
+  },
+  {
+    "name": "bullet-dynamic-unused-level",
+    "script": "{[{.} top].@BulletStyle('1.',num)}",
+    "data": {"num": 1},
+    "expected": "1. top"
+  },
+  {
+    "name": "bullet-dynamic-fields",
+    "script": "{[{.} one\n  {.} sub\n{.} two].@BulletStyle(num,'(a)')}",
+    "data": {
+      "num": "1."
+    },
+    "expected": "1. one\n  (a) sub\n2. two"
+  },
+  {
+    "name": "bullet-dynamic-inline",
+    "script": "{[{.} one\n  {.} sub\n{.} two].@BulletStyle([{letter}.])}",
+    "data": {
+      "letter": "i"
+    },
+    "expected": "i. one\n  i. sub\nii. two"
+  },
+  {
+    "name": "bullet-dynamic-method",
+    "script": "{[{.} one\n  {.} sub\n{.} two].@BulletStyle(letter.ToUpper())}",
+    "data": {
+      "letter": "i"
+    },
+    "expected": "(0.0) one\n  (1.0) sub\n(0.1) two"
+  },
+  {
+    "name": "bullet-dynamic-bad",
+    "script": "{[{.} one\n  {.} sub\n{.} two].@BulletStyle(unknown)}",
+    "data": {},
+    "expected": "(0.0) one\n  (1.0) sub\n(0.1) two",
+    "exitCode": 1
+  },
+  {
+    "name": "multiline-dynamic-fields",
+    "script": "{[prefix {value}!].@MultilineStyle(style,'Padded')}",
+    "data": {
+      "style": "Indented",
+      "value": " one \n two "
+    },
+    "expected": "prefix     one\n    two\n!"
+  },
+  {
+    "name": "multiline-dynamic-inline",
+    "script": "{[prefix {value}!].@MultilineStyle([Indent{part}])}",
+    "data": {
+      "value": " one \n two ",
+      "part": "ed"
+    },
+    "expected": "prefix     one\n    two!"
+  },
+  {
+    "name": "multiline-dynamic-method",
+    "script": "{[prefix {value}!].@MultilineStyle(style.Trim())}",
+    "data": {
+      "style": "Indented",
+      "value": " one \n two "
+    },
+    "expected": "prefix  one \n two !"
+  },
+  {
+    "name": "multiline-dynamic-bad",
+    "script": "{[prefix {value}!].@MultilineStyle(bad)}",
+    "data": {
+      "value": " one \n two ",
+      "bad": "bad"
+    },
+    "expected": "prefix  one \n two !",
+    "exitCode": 1
+  },
+  {
+    "name": "multiline-dynamic-conflict",
+    "script": "{[prefix {value}!].@MultilineStyle('Tabbed',style)}",
+    "data": {
+      "style": "Indented",
+      "value": " one \n two "
+    },
+    "expected": "prefix  one \n two !",
+    "exitCode": 1
   }
 ]

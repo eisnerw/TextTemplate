@@ -23,11 +23,13 @@ internal sealed class BulletIndent
             }
         Level = level; Parent = current; InitializerLevel = current.InitializerLevel;
     }
-    internal string Format(IReadOnlyList<string>? styles)
+    internal string Format(IReadOnlyList<object>? styles)
     {
         if (styles is null || styles.Count == 0) return "(" + Level + "." + Index + ")";
         const string token = @"i\:[ivxldcm]+|i|I\:[IVXLDCM]+|I|1\:[0-9]+|1|a\:[a-z]+|a|A\:[A-Z]+|A";
-        string styleText = styles[Math.Min(Level, styles.Count - 1)];
+        // Legacy accepts scalar styles until a bullet actually selects that level.
+        if (styles[Math.Min(Level, styles.Count - 1)] is not string styleText)
+            throw new InvalidOperationException("Selected bullet style must be a string.");
         string[] parts = Regex.Replace(styleText, "(.*?(" + token + @").\S*?)", "$1\x02").Split('\x02');
         string combined = "";
         BulletIndent? current = this;

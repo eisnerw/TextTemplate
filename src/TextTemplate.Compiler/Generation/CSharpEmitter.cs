@@ -268,18 +268,13 @@ public sealed class CSharpEmitter
     private string? Annotation(SyntaxNode call, string context = "annotatedContext", bool lambda = true, ParsedSource? source = null)
     {
         var args = call.Children.Skip(1).SelectMany(child => child.Children).ToList();
-        // TODO: Evaluate dynamic style arguments; literal styles are applied during composition.
-        if (call.Value == "@MultilineStyle" && args.All(arg => arg.Kind == SyntaxKind.String))
-            return (lambda ? context + " => " : "") + context + ".WithMultilineStyle(" + string.Join(", ", args.Select(arg => Quote(DecodeString(arg.Value!)))) + ")";
-        if (call.Value == "@BulletStyle" && args.All(arg => arg.Kind == SyntaxKind.String))
-            return (lambda ? context + " => " : "") + context + ".WithBulletStyle(" + string.Join(", ", args.Select(arg => Quote(DecodeString(arg.Value!)))) + ")";
         if (call.Value == "@BulletMode" && args.Count == 1 && args[0].Kind == SyntaxKind.String)
             return (lambda ? context + " => " : "") + context + ".WithBulletMode(" + Quote(DecodeString(args[0].Value!)) + ")";
         if (call.Value == "@DefaultIndent" && args.Count <= 1 && args.All(arg => arg.Kind is SyntaxKind.String or SyntaxKind.Number))
             return (lambda ? context + " => " : "") + context + ".WithDefaultIndent(" + (args.Count == 0 ? "null" : Quote(args[0].Kind == SyntaxKind.String ? DecodeString(args[0].Value!) : args[0].Value!)) + ")";
         if (call.Value == "@Falsy" && (args.Count == 0 || args.Count == 1 && args[0].Kind == SyntaxKind.Regex))
             return (lambda ? context + " => " : "") + context + ".WithFalsy(" + (args.Count == 0 ? "null" : "new TemplateRegex(" + Quote(args[0].Value!) + ", " + "SourceLocation()" + ")") + ")";
-        if (call.Value is "@DateTest" or "@DateFormat" or "@EncodeDataFor" or "@ValueFunction" && source is not null)
+        if (call.Value is "@DateTest" or "@DateFormat" or "@EncodeDataFor" or "@ValueFunction" or "@MultilineStyle" or "@BulletStyle" && source is not null)
         {
             string AnnotationArgument(SyntaxNode arg) => arg.Kind switch
             {
@@ -289,9 +284,20 @@ public sealed class CSharpEmitter
                 SyntaxKind.Identifier => context + ".Lookup(" + Quote(arg.Value!) + ")",
                 _ => context + ".Each(ForItem(item => item." + Emit(arg, source) + "()))"
             };
-            return (lambda ? context + " => " : "") + context + (call.Value == "@ValueFunction" ? ".WithValueFunction(" : call.Value == "@DateTest" ? ".WithDateTest(" : call.Value == "@EncodeDataFor" ? ".WithEncoding(" : ".WithDateFormat(") +
-                "SourceLocation()" +
-                (args.Count == 0 ? "" : ", " + string.Join(", ", args.Select(AnnotationArgument))) + ")";
+            string arguments = string.Join(", ", args.Select(AnnotationArgument));
+            string method = call.Value switch
+            {
+                "@EncodeDataFor" => "WithEncoding",
+                _ => "With" + call.Value[1..]
+            };
+            if (call.Value is "@MultilineStyle" or "@BulletStyle")
+            {
+                if (args.Any(arg => arg.Kind != SyntaxKind.String))
+                    arguments = "() => [" + arguments + "]";
+            }
+            else
+                arguments = "SourceLocation()" + (args.Count == 0 ? "" : ", " + arguments);
+            return (lambda ? context + " => " : "") + context + "." + method + "(" + arguments + ")";
         }
         if (call.Value == "@Include" && args.Count == 1 && source is not null)
         {

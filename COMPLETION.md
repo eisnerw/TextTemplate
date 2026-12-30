@@ -51,8 +51,11 @@ continue to report invalid-date errors.
   calls. When a method executes in the argument, the interpreter restores a copy
   of the annotations and keeps the previous replacement. A method in a skipped
   branch has no effect.
-- [ ] Remaining dynamic annotation arguments include multiline/bullet styles
-  and falsy patterns. Audit other argument forms against the grammar.
+- [x] Dynamic `@MultilineStyle` and `@BulletStyle` with fields, mixed literal
+  arguments, inline templates and method calls. Invalid styles fail validation.
+  Numeric bullet styles fail only when selected for rendering.
+- [ ] Check dynamic `@Falsy`, `@BulletMode` and `@DefaultIndent` arguments and
+  audit remaining argument forms against the grammar.
 - [ ] Additional include-unit layouts and include chains that still emit stubs.
 - [ ] Too-short Case forms, non-object contexts, and remaining non-scalar
   composition paths. Separate valid legacy behavior from genuine input errors.
