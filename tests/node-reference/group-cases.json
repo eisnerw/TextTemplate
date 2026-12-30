@@ -331,6 +331,8 @@
   },
   {
     "name": "group-root-empty",
+    "csharpExitCode": 0,
+    "csharp": "1",
     "script": "{*.GroupBy(k,'members').Count()}",
     "data": [],
     "expected": "0",
@@ -553,6 +555,7 @@
   },
   {
     "name": "group-non-json-context",
+    "csharp": "anything",
     "script": "{'abc'.GroupBy(k,'members'):[anything]}",
     "data": {},
     "expected": "abc"

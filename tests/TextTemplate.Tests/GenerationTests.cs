@@ -423,6 +423,7 @@ public sealed class GenerationTests
     }
 
     [Theory]
+    [InlineData("context-values")]
     [InlineData("computed-include-annotation-gap")]
     [InlineData("include-scope")]
     [InlineData("replace-coercion")]
@@ -512,6 +513,14 @@ public sealed class GenerationTests
                 {
                     Assert.Contains("Too few arguments for the Case method", reference.Error);
                     Assert.Contains("Too few arguments for the Case method", actual.Error);
+                }
+                // Approved context differences retain independent expectations for both runtimes.
+                if (item.TryGetProperty("csharp", out var contextOutput))
+                {
+                    int contextExit = item.TryGetProperty("csharpExitCode", out var exit) ? exit.GetInt32() : expectedExit;
+                    Assert.True(actual.Exit == contextExit, name + ": " + actual.Error);
+                    Match(contextOutput.GetString()!, actual.Output, name + " C# context");
+                    continue;
                 }
                 // Approved exception in COMPLETION.md. C# retains indirectly included definitions.
                 if (suite == "dynamic-include" && name == "transitive-include-visibility")
@@ -808,6 +817,10 @@ public sealed class GenerationTests
                             if (!data.ToString().Contains("unsupported")) throw new Exception("Callback inspection should explain fallback.");
                             values.Remove("callback");
                             var context = new EvaluationContext(null, new());
+                            using var mixed = System.Text.Json.JsonDocument.Parse("[0,false,null,{\"_\":\"record\"}]");
+                            var collection = new EvaluationContext(mixed.RootElement, new());
+                            if (collection.ToString() != "{\"_\":[0,false,null,{\"_\":\"record\"}]}")
+                                throw new Exception("Collection inspection changed scalar or record shape: " + collection);
                             var typed = new TemplateValue(context, data);
                             if (typed.ToString() != data.ToString()) throw new Exception("Typed JSON display differs.");
                             if (new TemplateValue(context, "abc").Assert(() => new TemplateValue(context, "abc"), () => "ok").Raw is not "ok")

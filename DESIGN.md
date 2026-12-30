@@ -6,7 +6,30 @@ TextTemplate is an existing template language whose scripts must continue to wor
 
 The initial goal is **compatibility, not language redesign**. Future changes to grammar and semantics may be considered after a dependable A/B test suite exists.
 
-The [approved compatibility exception](COMPLETION.md#approved-compatibility-exception) allows generated C# to retain transitive visibility of included subtemplates.
+The [approved compatibility exceptions](COMPLETION.md#approved-compatibility-exceptions) cover transitive include visibility and C# value contexts.
+
+### C# value contexts
+
+For an explicit context such as `{v:[...]}`, the generated field read preserves
+empty strings and arrays. A missing key selects the fallback. A present null,
+number, boolean or ordinary string enters a child context with its value at `_`.
+JSON object and array strings and resource references still resolve first.
+The context inherits annotations and local definitions. The parent remains
+available through `^` and the caller resumes unchanged after the body.
+
+Objects retain their properties. Nonempty arrays consisting entirely of records
+retain implicit iteration and the existing singleton behavior. Other input
+arrays, including empty and mixed arrays, enter a single collection context.
+The binding `_` retains the array, so `_.Count()` counts its elements. Opening
+`_` as a context iterates the elements. Each scalar becomes a value context,
+each record keeps its fields, and an item can reach the collection via `^`
+and its owner via `^.^`. Inspecting the collection as JSON omits synthetic
+element wrappers and parent links.
+
+The same normalization applies to initial JSON data and resolved resources.
+Ordinary reads and list method receivers retain their existing rules. A rendered
+list is already content. It does not introduce a new scalar context.
+The grammar and the reference interpreter remain unchanged.
 
 ## 2. Existing source material
 

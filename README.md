@@ -183,6 +183,26 @@ leaves the initial context empty. Object property names follow the default
 `System.Text.Json` rules. Use `[JsonPropertyName("firstName")]` to map a
 property named `FirstName` to the case-sensitive template key `firstName`.
 
+## Scalar and collection contexts in generated C#
+
+Given `{"currency":"$","price":42,"colors":["red","blue"]}`, these expressions
+illustrate the C# context rules.
+
+| Template | Result |
+| --- | --- |
+| `{price:[{^.currency}{_}]}` | `$42` |
+| `{colors:[Count: {_.Count()}]}` | `Count: 2` |
+| `{colors:[{_:[Color: {_}]}]}` | `Color: red` and `Color: blue` on separate lines |
+
+A missing field selects the fallback in `{v:[present],[absent]}`. Explicit null,
+zero, false, empty strings and empty arrays all select `present`. A nonempty
+array of objects still iterates automatically. For scalar or mixed arrays,
+use `{colors:[{_:[{_}]}]}` to iterate explicitly. A record in a mixed array
+keeps its named fields. JSON strings beginning with `{` or `[` and supported
+resource paths still resolve before rendering.
+
+These rules intentionally differ from Node. See [C# value contexts](DESIGN.md#c-value-contexts).
+
 ## Resolve data from a C# host
 
 Pass a synchronous `resolveData` callback to `GeneratedTemplates.Render` to

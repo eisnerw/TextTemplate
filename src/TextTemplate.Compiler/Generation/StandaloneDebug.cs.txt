@@ -101,7 +101,13 @@ internal static class TemplateDebug
                                 _ => (object?[])item
                             };
                             writer.WriteStartArray();
-                            foreach (object? element in items) Write(element, depth + 1);
+                            foreach (object? element in items)
+                            {
+                                // Hide synthetic element wrappers, preserving genuine records with an _ field.
+                                object? elementValue = item is EvaluationContext.Data && element is EvaluationContext.Data { IsValueContext: true } scalar
+                                    ? scalar.Values["_"] : element;
+                                Write(elementValue, depth + 1);
+                            }
                             writer.WriteEndArray();
                         }
                     }

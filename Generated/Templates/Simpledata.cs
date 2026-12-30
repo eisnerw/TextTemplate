@@ -55,7 +55,7 @@ internal sealed partial class Simpledata(EvaluationContext context) : TemplateUn
     // Source: "templates/simpledata.template":2:4
     private TemplateContent renderContent()
     {
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(ForItem(item => item.renderAnded()));
 
         return Line($"{pets}");

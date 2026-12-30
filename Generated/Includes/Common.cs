@@ -573,7 +573,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     private TemplateContent renderLastName_3()
     {
         TemplateValue lastName = Read("lastName");
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName()));
 
         return Line($"{lastName}{pets}");
@@ -637,7 +637,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue content = Value(Context.CreateBullet("\n\u0001{.} "));
         TemplateValue lastName = Read("lastName");
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_2()));
 
         return Line($"{content}{lastName}{pets}");
@@ -703,7 +703,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue content = Value(Context.CreateBullet("\n\u0001{.} "));
         TemplateValue lastName = Read("lastName");
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_3()));
 
         return Line($"{content}{lastName}{pets}");
@@ -775,7 +775,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue content = Value(Context.CreateBullet("\n\u0001{.} "));
         TemplateValue lastName = Read("lastName");
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_4()));
 
         return Line($"{content}{lastName}{pets}");
@@ -792,7 +792,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
         TemplateValue content = Value(Context.CreateBullet("\n    \u0001{.} "));
         TemplateValue name = Read("name");
         TemplateValue content_2 = Value(Context.CreateBullet("\n         \u0001{.} "));
-        TemplateValue content_3 = Read("^.^")
+        TemplateValue content_3 = Read("^.^", forContext: true)
             .Render(InScope(item => item.renderFirstName()));
 
         return Line($"{content}{name} who is owned by {content_2}{content_3}");
@@ -806,7 +806,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue firstName = Read("firstName");
         TemplateValue content = Value(Context.CreateBullet("\n              \u0001{.} "));
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderType()));
 
         return Line($"{firstName} who owns{content}{pets}");
@@ -923,7 +923,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     private TemplateContent renderLastName_7()
     {
         TemplateValue lastName = Read("lastName");
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_5()));
 
         return Line($$"""
@@ -943,7 +943,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
         TemplateValue content = Value(Context.CreateBullet("\n    \u0001{.} "));
         TemplateValue name = Read("name");
         TemplateValue content_2 = Value(Context.CreateBullet("\n         \u0001{.} "));
-        TemplateValue content_3 = Read("^.^")
+        TemplateValue content_3 = Read("^.^", forContext: true)
             .Render(InScope(item => item.renderFirstName_2()));
 
         return Line($"{content}{name} who is owned by {content_2}{content_3}");
@@ -957,7 +957,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue firstName = Read("firstName");
         TemplateValue content = Value(Context.CreateBullet("\n            \u0001{.} "));
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderType_2()));
 
         return Line($"{firstName} who owns{content}{pets}");
@@ -1073,7 +1073,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue firstName = Read("firstName");
         TemplateValue lastName = Read("lastName");
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_6()));
 
         return Line($$"""
@@ -1091,7 +1091,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue name = Read("name");
         TemplateValue content = Value(Context.CreateBullet("\n         \u0001{.} "));
-        TemplateValue content_2 = Read("^.^")
+        TemplateValue content_2 = Read("^.^", forContext: true)
             .Render(InScope(item => item.renderFirstName_4()));
 
         return Line($"{name} who is owned by {content}{content_2}");
@@ -1105,7 +1105,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue firstName = Read("firstName");
         TemplateValue content = Value(Context.CreateBullet("\n            \u0001{.} "));
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderType_3()));
 
         return Line($"{firstName} who owns{content}{pets}");
@@ -1213,7 +1213,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     // Source: "subtemplates/doit.template":178:23
     private TemplateContent renderContent()
     {
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_7()));
 
         return Line($"{pets}");
@@ -1272,7 +1272,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     // Source: "subtemplates/doit.template":189:8
     private TemplateContent renderContent_2()
     {
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_8()));
 
         return Line($"{pets}");
@@ -1342,7 +1342,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue lastName = Read("lastName");
         TemplateValue content = Value(Context.CreateBullet("\n    \u0001{.} "));
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_9()));
 
         return Line($$"""
@@ -1360,7 +1360,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     private TemplateContent renderName_9()
     {
         TemplateValue name = Read("name");
-        TemplateValue content = Read("^.^")
+        TemplateValue content = Read("^.^", forContext: true)
             .Render(InScope(item => item.renderFirstName_5()));
 
         return Line($$"""
@@ -1378,7 +1378,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue firstName = Read("firstName");
         TemplateValue content = Value(Context.CreateBullet("\n             \u0001{.} "));
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderType_4()));
 
         return Line($"{firstName} who owns {content}{pets}");
@@ -1498,7 +1498,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue lastName = Read("lastName");
         TemplateValue content = Value(Context.CreateBullet("\n    \u0001{.} "));
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_10()));
 
         return Line($$"""
@@ -1516,7 +1516,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue name = Read("name");
         TemplateValue content = Value(Context.CreateBullet("\n        \u0001{.} "));
-        TemplateValue content_2 = Read("^.^")
+        TemplateValue content_2 = Read("^.^", forContext: true)
             .Render(InScope(item => item.renderFirstName_6()));
 
         return Line($"{name} who is owned by {content}{content_2}");
@@ -1529,7 +1529,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     private TemplateContent renderFirstName_6()
     {
         TemplateValue firstName = Read("firstName");
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderType_5()));
 
         return Line($"{firstName} who owns {pets}");
@@ -1649,7 +1649,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue lastName = Read("lastName");
         TemplateValue content = Value(Context.CreateBullet("\n    \u0001{.} "));
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_11()));
 
         return Line($$"""
@@ -1666,7 +1666,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     private TemplateContent renderName_11()
     {
         TemplateValue name = Read("name");
-        TemplateValue content = Read("^.^")
+        TemplateValue content = Read("^.^", forContext: true)
             .Render(InScope(item => item.renderFirstName_7()));
 
         return Line($$"""
@@ -1682,7 +1682,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     private TemplateContent renderFirstName_7()
     {
         TemplateValue firstName = Read("firstName");
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderType_6()));
 
         return Line($"{firstName} who owns {pets}");
@@ -1803,7 +1803,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     {
         TemplateValue lastName = Read("lastName");
         TemplateValue content = Value(Context.CreateBullet("\n    \u0001{.} "));
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderName_12()));
 
         return Line($$"""
@@ -1821,7 +1821,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     private TemplateContent renderName_12()
     {
         TemplateValue name = Read("name");
-        TemplateValue content = Read("^.^")
+        TemplateValue content = Read("^.^", forContext: true)
             .Render(InScope(item => item.renderFirstName_8()));
 
         return Line($$"""
@@ -1838,7 +1838,7 @@ internal sealed partial class Doit(EvaluationContext context) : TemplateUnit<Doi
     private TemplateContent renderFirstName_8()
     {
         TemplateValue firstName = Read("firstName");
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(InScope(item => item.renderType_7()));
 
         return Line($$"""
@@ -2065,7 +2065,7 @@ internal sealed partial class FormatGitRepos(EvaluationContext context) : Templa
     // Source: "subtemplates/formatGitRepos.template":1:1
     private TemplateContent renderContent()
     {
-        TemplateValue data = Read("data")
+        TemplateValue data = Read("data", forContext: true)
             .Render(InScope(item => item.renderName()));
 
         return Line($"{data}");
@@ -2122,7 +2122,7 @@ internal sealed partial class FormatGitReposAnded(EvaluationContext context) : T
     // Source: "subtemplates/formatGitReposAnded.template":1:1
     private TemplateContent renderContent()
     {
-        TemplateValue data = Read("data")
+        TemplateValue data = Read("data", forContext: true)
             .Render(ForItem(item => item.renderAnded()));
 
         return Line($"{data}");
@@ -2211,7 +2211,7 @@ internal sealed partial class XformatPets(EvaluationContext context) : TemplateU
     // Source: "subtemplates/xformatPets.template":1:1
     private TemplateContent renderContent()
     {
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(ForItem(item => item.renderAnded()));
 
         return Line($"{pets}");

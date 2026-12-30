@@ -46,7 +46,7 @@ internal sealed partial class Docs(EvaluationContext context) : TemplateUnit<Doc
     private TemplateContent renderName()
     {
         TemplateValue name = Value(EvaluateSubtemplate("name"));
-        TemplateValue contents = Read("contents")
+        TemplateValue contents = Read("contents", forContext: true)
             .Render(ForItem(item => item.renderMissingValue()));
 
         return Line($"{name}{contents}");
@@ -124,7 +124,7 @@ internal sealed partial class Docs(EvaluationContext context) : TemplateUnit<Doc
     // Source: "templates/docs.template":3:29
     private TemplateContent renderContent()
     {
-        TemplateValue contents = Read("contents")
+        TemplateValue contents = Read("contents", forContext: true)
             .Render(InScope(item => item.renderName_3()));
 
         return Line($$"""
@@ -175,7 +175,7 @@ internal sealed partial class Docs(EvaluationContext context) : TemplateUnit<Doc
     // Source: "templates/docs.template":4:39
     private TemplateContent renderContent_2()
     {
-        TemplateValue contents = Read("contents")
+        TemplateValue contents = Read("contents", forContext: true)
             .Render(InScope(item => item.renderName_4()));
 
         return Line($"{contents}");

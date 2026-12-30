@@ -1,0 +1,442 @@
+[
+  {
+    "name": "context-number",
+    "script": "{v:[Value: {_}],[fallback]}",
+    "data": {
+      "v": 42
+    },
+    "expected": "",
+    "csharp": "Value: 42"
+  },
+  {
+    "name": "context-zero",
+    "script": "{v:[Value: {_}],[fallback]}",
+    "data": {
+      "v": 0
+    },
+    "expected": "",
+    "csharp": "Value: 0"
+  },
+  {
+    "name": "context-false",
+    "script": "{v:[Value: {_}],[fallback]}",
+    "data": {
+      "v": false
+    },
+    "expected": "",
+    "csharp": "Value: false"
+  },
+  {
+    "name": "context-true",
+    "script": "{v:[Value: {_}],[fallback]}",
+    "data": {
+      "v": true
+    },
+    "expected": "",
+    "csharp": "Value: true"
+  },
+  {
+    "name": "context-empty",
+    "script": "{v:[Value: {_}],[fallback]}",
+    "data": {
+      "v": ""
+    },
+    "expected": "fallback",
+    "csharp": "Value: "
+  },
+  {
+    "name": "context-string",
+    "script": "{v:[Value: {_}],[fallback]}",
+    "data": {
+      "v": "hello"
+    },
+    "expected": "hello",
+    "csharp": "Value: hello"
+  },
+  {
+    "name": "context-parent",
+    "script": "{v:[{^.currency}{_}]}",
+    "data": {
+      "v": 42,
+      "currency": "$"
+    },
+    "expected": "",
+    "csharp": "$42"
+  },
+  {
+    "name": "context-null",
+    "script": "{v:[here {^.name}],[fallback]}",
+    "data": {
+      "v": null,
+      "name": "Ada"
+    },
+    "expected": "",
+    "csharp": "here Ada"
+  },
+  {
+    "name": "context-null-value",
+    "script": "{v:[{_=>[yes],[no]}],[fallback]}",
+    "data": {
+      "v": null
+    },
+    "expected": "no",
+    "csharp": "no"
+  },
+  {
+    "name": "context-missing",
+    "script": "{absent:[body],[fallback]}",
+    "data": {
+      "v": null
+    },
+    "expected": "fallback",
+    "csharp": "fallback"
+  },
+  {
+    "name": "context-annotation",
+    "script": "{[{v:[{name}]}].@MissingValue('none')}",
+    "data": {
+      "v": false,
+      "name": "outer"
+    },
+    "expected": "none",
+    "csharp": "none"
+  },
+  {
+    "name": "context-count",
+    "script": "{v.Count():[Count: {_}]}",
+    "data": {
+      "v": [
+        {
+          "x": 1
+        },
+        {
+          "x": 2
+        }
+      ]
+    },
+    "expected": "",
+    "csharp": "Count: 2"
+  },
+  {
+    "name": "context-boolean",
+    "script": "{v.Contains('z'):[{_}]}",
+    "data": {
+      "v": "hello"
+    },
+    "expected": "",
+    "csharp": "false"
+  },
+  {
+    "name": "context-restore",
+    "script": "{v:[{_}]}|{name}",
+    "data": {
+      "v": 0,
+      "name": "outer"
+    },
+    "expected": "",
+    "csharp": "0|outer"
+  },
+  {
+    "name": "context-empty-list",
+    "script": "{v:[Count: {_.Count()}],[fallback]}",
+    "data": {
+      "v": []
+    },
+    "expected": "fallback",
+    "csharp": "Count: 0"
+  },
+  {
+    "name": "context-singleton",
+    "script": "{v:[Count: {_.Count()}],[fallback]}",
+    "data": {
+      "v": [
+        "a"
+      ]
+    },
+    "expected": "Count: 1",
+    "csharp": "Count: 1"
+  },
+  {
+    "name": "context-colors",
+    "script": "{v:[Count: {_.Count()}],[fallback]}",
+    "data": {
+      "v": [
+        "red",
+        "green",
+        "blue"
+      ]
+    },
+    "expected": "Count: 1\nCount: 1\nCount: 1",
+    "csharp": "Count: 3"
+  },
+  {
+    "name": "context-numbers",
+    "script": "{v:[Count: {_.Count()}],[fallback]}",
+    "data": {
+      "v": [
+        0,
+        1,
+        2
+      ]
+    },
+    "expected": "Count: 0\nCount: 0\nCount: 0",
+    "csharp": "Count: 3"
+  },
+  {
+    "name": "context-flags",
+    "script": "{v:[Count: {_.Count()}],[fallback]}",
+    "data": {
+      "v": [
+        true,
+        false
+      ]
+    },
+    "expected": "Count: 0\nCount: 0",
+    "csharp": "Count: 2"
+  },
+  {
+    "name": "context-mixed",
+    "script": "{v:[Count: {_.Count()}],[fallback]}",
+    "data": {
+      "v": [
+        {
+          "name": "Ada"
+        },
+        "a",
+        false
+      ]
+    },
+    "expected": "Count: 0\nCount: 1\nCount: 0",
+    "csharp": "Count: 3"
+  },
+  {
+    "name": "context-record-last",
+    "script": "{v:[Count: {_.Count()}],[fallback]}",
+    "data": {
+      "v": [
+        1,
+        {
+          "name": "Ada"
+        }
+      ]
+    },
+    "expected": "Count: 0\nCount: 0",
+    "csharp": "Count: 2"
+  },
+  {
+    "name": "context-iterate",
+    "script": "{v:[{_:[{_}]}]}",
+    "data": {
+      "v": [
+        0,
+        2,
+        3
+      ]
+    },
+    "expected": "",
+    "csharp": "0\n2\n3"
+  },
+  {
+    "name": "context-iterate-mixed",
+    "script": "{v:[{_:[{name=>[{name}],[{_}]}]}]}",
+    "data": {
+      "v": [
+        {
+          "name": "Ada"
+        },
+        "a",
+        false
+      ]
+    },
+    "expected": "",
+    "csharp": "Ada\na\nfalse"
+  },
+  {
+    "name": "context-iterate-parent",
+    "script": "{v:[{_:[{^.^.label}{_}]}]}",
+    "data": {
+      "v": [
+        "a",
+        "b"
+      ],
+      "label": "*"
+    },
+    "expected": "a\nb",
+    "csharp": "*a\n*b"
+  },
+  {
+    "name": "context-records",
+    "script": "{v:[{name}]}",
+    "data": {
+      "v": [
+        {
+          "name": "Ada"
+        },
+        {
+          "name": "Bob"
+        }
+      ]
+    },
+    "expected": "Ada\nBob",
+    "csharp": "Ada\nBob"
+  },
+  {
+    "name": "context-json",
+    "script": "{v:[{name}]}",
+    "data": {
+      "v": "{\"name\":\"Ada\"}"
+    },
+    "expected": "Ada",
+    "csharp": "Ada"
+  },
+  {
+    "name": "context-json-array",
+    "script": "{v:[{_.Count()}]}",
+    "data": {
+      "v": "[1,2]"
+    },
+    "expected": "0\n0",
+    "csharp": "2"
+  },
+  {
+    "name": "context-join",
+    "script": "{v:[{_.Join('|')}]}",
+    "data": {
+      "v": [
+        "a",
+        "b"
+      ]
+    },
+    "expected": "a\nb",
+    "csharp": "a|b"
+  },
+  {
+    "name": "context-strings",
+    "script": "{v:[{_:[{.} {_}]}]}",
+    "data": {
+      "v": [
+        "red",
+        "blue"
+      ]
+    },
+    "expected": "red\nblue",
+    "csharp": "(0.0) red\n(0.1) blue"
+  },
+  {
+    "name": "context-null-item",
+    "script": "{v:[{_:[{_=>[yes],[no]}]}]}",
+    "data": {
+      "v": [
+        null,
+        1
+      ]
+    },
+    "expected": "",
+    "csharp": "no\nyes"
+  },
+  {
+    "name": "context-position",
+    "script": "{v:[{_:[{*.Index()}:{_}]}]}",
+    "data": {
+      "v": [
+        "x",
+        "y"
+      ]
+    },
+    "expected": "x\ny",
+    "csharp": "1:x\n2:y"
+  },
+  {
+    "name": "context-array-parent",
+    "script": "{v:[{_:[{^._.Count()}:{_}]}]}",
+    "data": {
+      "v": [
+        "x",
+        "y"
+      ]
+    },
+    "expected": "x\ny",
+    "csharp": "2:x\n2:y"
+  },
+  {
+    "name": "context-singleton-iterate",
+    "script": "{v:[{_:[Value: {_}]}]}",
+    "data": {
+      "v": [
+        42
+      ]
+    },
+    "expected": "",
+    "csharp": "Value: 42"
+  },
+  {
+    "name": "context-array-empty-string",
+    "script": "{v:[{_:[Value: {_}]}]}",
+    "data": {
+      "v": [
+        "",
+        "hi"
+      ]
+    },
+    "expected": "",
+    "csharp": "Value: \nValue: hi"
+  },
+  {
+    "name": "context-explicit",
+    "script": "{_:[{_}]}",
+    "data": {
+      "v": null,
+      "_": [
+        1,
+        2
+      ]
+    },
+    "expected": "",
+    "csharp": "1\n2"
+  },
+  {
+    "name": "context-encode",
+    "script": "{[{v:[{_}]}].@EncodeDataFor(\"html\")}",
+    "data": {
+      "v": "<x>"
+    },
+    "expected": "&lt;x&gt;",
+    "csharp": "&lt;x&gt;"
+  },
+  {
+    "name": "context-fallback-lazy",
+    "script": "{v:[ok],[{v.Unknown()}]}",
+    "data": {
+      "v": 0
+    },
+    "expected": "ok",
+    "csharp": "ok"
+  },
+  {
+    "name": "context-nested-array",
+    "script": "{v:[{_:[{_.Count()}]}]}",
+    "data": {
+      "v": [
+        [
+          1,
+          2
+        ],
+        [
+          3
+        ]
+      ]
+    },
+    "expected": "",
+    "csharp": "2\n1"
+  },
+  {
+    "name": "context-parent-object",
+    "script": "{v:[{^.currency}{_}]}",
+    "data": {
+      "v": false,
+      "currency": "$"
+    },
+    "expected": "",
+    "csharp": "$false"
+  }
+]

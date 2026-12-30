@@ -439,9 +439,9 @@ internal sealed partial class Startup(EvaluationContext context) : TemplateUnit<
     // Source: "templates/startup.template":38:4
     private TemplateContent renderAndedPhrasesEGO()
     {
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(ForItem(item => item.renderJoin()));
-        TemplateValue pets_2 = Read("pets")
+        TemplateValue pets_2 = Read("pets", forContext: true)
             .Render(InScope(item => item.renderType_2()));
 
         return Line($$"""

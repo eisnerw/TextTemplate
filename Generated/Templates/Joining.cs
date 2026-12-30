@@ -18,7 +18,7 @@ internal sealed partial class Joining(EvaluationContext context) : TemplateUnit<
             .Join([() => ", ", () => " and "]);
         TemplateValue join_3 = Field("numbers")
             .Join([() => " / "]);
-        TemplateValue people = Read("people")
+        TemplateValue people = Read("people", forContext: true)
             .Render(ForItem(item => item.renderJoin()));
         TemplateValue join_4 = Field("words")
             .Join([() => EvaluationContext.ParseInteger("0"), () => EvaluationContext.ParseInteger("2")]);

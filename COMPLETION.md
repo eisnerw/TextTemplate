@@ -37,7 +37,7 @@ continue to report invalid-date errors.
    emitter and compare standalone output, including nested scope and resets.
 2. Exercise include layouts and chains, tracking definition visibility and
    annotation inheritance across each call.
-3. Classify non-object contexts and structured composition
+3. Classify remaining structured composition
    by reference output or failure. Cover valid forms and preserve observed errors.
 4. Audit remaining fallbacks against grammar productions and registered methods.
 5. Resolve the diagnostics and ToJson design questions below before implementing
@@ -72,7 +72,9 @@ continue to report invalid-date errors.
   report an error and retain the receiver when the host continues. Zero
   arguments stop rendering with the same diagnostic, omitting Node's internal
   TypeError stack trace. See `tests/node-reference/switch-cases.json`.
-- [ ] Non-object contexts and remaining non-scalar composition paths. Separate valid legacy behavior from genuine input errors.
+- [x] Scalar, null, empty and mixed-array contexts with explicit `_` iteration.
+- [ ] Remaining non-scalar composition and comparison paths. Separate valid
+  legacy behavior from genuine input errors.
 - [ ] Audit generic emitter fallbacks against the frozen grammar and documented
   methods. Unknown unregistered extension methods should remain explicit errors.
 
@@ -86,7 +88,14 @@ continue to report invalid-date errors.
 - [ ] ToJson: resolve legacy forms that expose original template source against
   the rule that original source belongs only in generated comments.
 
-## Approved compatibility exception
+## Approved compatibility exceptions
+
+[C# value contexts](DESIGN.md#c-value-contexts) expose scalars and collections
+through `_`. Empty arrays and empty strings open a context, as does explicit
+null. Missing keys select the fallback. In `context-values-cases.json` and
+affected list and group cases, `expected` and `exitCode` retain the Node result.
+The separate `csharp` and optional `csharpExitCode` fields specify the approved
+C# behavior. An empty root array is one context with zero elements in `_`.
 
 Generated C# keeps transitive `@Include` visibility. When A includes B and B
 includes C, A can use a subtemplate defined by C. Node reports the subtemplate

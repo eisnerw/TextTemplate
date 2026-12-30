@@ -434,6 +434,7 @@
   },
   {
     "name": "nested",
+    "csharp": "A: x, y\nB: z, w",
     "script": "{pets:[{name}: {toys:[{_}]}]}",
     "data": {
       "pets": [
@@ -495,6 +496,7 @@
   },
   {
     "name": "empty-fallback",
+    "csharp": "",
     "script": "{pets:[{name}],[no pets]}",
     "data": {
       "pets": []

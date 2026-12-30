@@ -193,7 +193,7 @@ public sealed class CSharpEmitter
                     throw new NotImplementedException(file + ":" + line + ": Execution is not implemented yet: Call " + name);
                 return Value(receiver()).Apply(value => method(new ExtensionCall(context, EvaluationContext.Intermediate(value), arguments)).Raw);
             }
-            protected TemplateValue Read(string path) => Value(context.Lookup(path));
+            protected TemplateValue Read(string path, bool forContext = false) => Value(context.Lookup(path, forContext));
             protected TemplateValue Collect(Func<EvaluationContext, object?> body) => Value(context.Receiver(body));
             protected TemplateValue Collect(object? literal) => Collect(_ => literal);
             protected void RegisterEach(SubtemplateDefinitions definitions, string name, Func<TUnit, object?> body, Func<TUnit, EvaluationContext> import)
@@ -789,8 +789,14 @@ public sealed class CSharpEmitter
                         (node.Kind == SyntaxKind.ContextWithFallback ? ", () => " + Call(node.Children[2]) : ", null") +
                         ", replay: ForItem(item => item." + replayName + "())).Raw";
                 }
-                else expression = Fluent(Call(node.Children[0])) + "\n            .Render(" + InChild(node.Children[1]) +
-                    (node.Kind == SyntaxKind.ContextWithFallback ? ", () => " + Call(node.Children[2]) : "") + ").Raw";
+                else
+                {
+                    var target = node.Children[0];
+                    string input = target.Kind == SyntaxKind.Identifier && !target.Value!.StartsWith('@')
+                        ? "Read(" + Quote(target.Value) + ", forContext: true)" : Fluent(Call(target));
+                    expression = input + "\n            .Render(" + InChild(node.Children[1]) +
+                        (node.Kind == SyntaxKind.ContextWithFallback ? ", () => " + Call(node.Children[2]) : "") + ").Raw";
+                }
                 break;
             case SyntaxKind.Arguments:
                 expression = "new object?[] { " + string.Join(", ", node.Children.Select(Call)) + " }"; break;

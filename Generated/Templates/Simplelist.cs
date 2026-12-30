@@ -83,7 +83,7 @@ internal sealed partial class Simplelist(EvaluationContext context) : TemplateUn
     // Source: "templates/simplelist.template":2:4
     private TemplateContent renderContent()
     {
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(dataContext => dataContext.Each(item => item.Named("xformatPet")));
 
         return Line($"{pets}");

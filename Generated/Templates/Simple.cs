@@ -71,7 +71,7 @@ internal sealed partial class Simple(EvaluationContext context) : TemplateUnit<S
     // Source: "templates/simple.template":9:4
     private TemplateContent renderContent_2()
     {
-        TemplateValue pets = Read("pets")
+        TemplateValue pets = Read("pets", forContext: true)
             .Render(ForItem(item => item.renderAnded()));
 
         return Line($"{pets}");

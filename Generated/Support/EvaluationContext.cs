@@ -18,6 +18,7 @@ internal sealed class EvaluationContext
     {
         internal Dictionary<string, object?> Values { get; } = values;
         internal Data? Parent { get; } = parent;
+        internal bool IsValueContext { get; init; }
         // Null denotes a dictionary; a list keeps its children and their parent links.
         internal List<Data>? Items { get; set; }
         // An invalid Join returns raw data: composition retains list layout but
@@ -219,11 +220,35 @@ internal sealed class EvaluationContext
         this.dataRoot = dataRoot;
         this.resolveData = resolveData;
         if (resolveData is not null) responses = new(StringComparer.Ordinal);
-        if (data.HasValue && data.Value.ValueKind != JsonValueKind.Null) Current = ReadData(data.Value, null);
+        if (data.HasValue) Current = ReadContextData(data.Value, null);
     }
+
+    private static Data ValueContext(object? value, Data? parent)
+        => new(new(StringComparer.Ordinal) { ["_"] = value }, parent) { IsValueContext = true };
+
+    // Only nonempty arrays of records iterate implicitly. A collection context
+    // owns its items directly so ^ from an explicit iteration reaches the wrapper.
+    private static Data ReadContextData(JsonElement value, Data? parent, bool iterate = false)
+    {
+        if (value.ValueKind == JsonValueKind.Object) return ReadData(value, parent);
+        if (value.ValueKind != JsonValueKind.Array) return ValueContext(Materialize(value, parent), parent);
+        bool records = value.GetArrayLength() > 0;
+        foreach (JsonElement item in value.EnumerateArray())
+            if (item.ValueKind != JsonValueKind.Object) { records = false; break; }
+        if (records && !iterate) return ReadData(value, parent);
+
+        Data? wrapper = iterate ? null : ValueContext(null, parent);
+        Data list = new(new(StringComparer.Ordinal), wrapper ?? parent) { Items = new() };
+        foreach (JsonElement item in value.EnumerateArray())
+            list.Items.Add(ReadContextData(item, wrapper ?? parent));
+        if (wrapper is null) return list;
+        wrapper.Values["_"] = list;
+        return wrapper;
+    }
+
     private static Data ReadData(JsonElement value, Data? parent)
     {
-        // The legacy TemplateData constructor collapses single-element arrays.
+        // Retain legacy singleton handling for ordinary reads and record lists.
         if (value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 1) return ReadData(value[0], parent);
         Data data = new Data(new(StringComparer.Ordinal), parent);
         if (value.ValueKind == JsonValueKind.Array)
@@ -234,23 +259,31 @@ internal sealed class EvaluationContext
         else if (value.ValueKind == JsonValueKind.Object)
         {
             foreach (JsonProperty property in value.EnumerateObject())
-                if (property.Value.ValueKind != JsonValueKind.Array || property.Value.GetArrayLength() != 0)
-                    data.Values[property.Name] = property.Value.Clone();
+                data.Values[property.Name] = property.Value.Clone();
         }
+        // A raw method receiver still uses the legacy data representation.
         else if (value.ValueKind == JsonValueKind.String) data.Values["_"] = value.GetString();
         else if (value.ValueKind == JsonValueKind.Null) throw new InvalidOperationException("Null list data is not a legacy data context.");
         return data;
     }
-    internal object? Lookup(string path)
-        => valueFunction is null ? LookupDefault(path) : valueFunction(new ValueLookup(this, path)).Raw;
-    internal object? LookupDefault(string path)
+    internal object? Lookup(string path, bool forContext = false)
+        => valueFunction is null ? LookupDefault(path, forContext) : valueFunction(new ValueLookup(this, path, forContext)).Raw;
+    internal object? LookupDefault(string path, bool forContext = false)
     {
         object? Find(Data data, string key)
         {
             int dot = key.IndexOf('.');
             string head = dot < 0 ? key : key[..dot];
             object? value;
-            if (data.Values.TryGetValue(head, out object? found)) value = Materialize(found, data);
+            if (data.Values.TryGetValue(head, out object? found))
+            {
+                if (found is JsonElement { ValueKind: JsonValueKind.Array } array)
+                {
+                    if (forContext && dot < 0) return ReadContextData(array, data, path == "_");
+                    if (array.GetArrayLength() == 0) return MissingValue(path);
+                }
+                value = Materialize(found, data);
+            }
             else if (head == "*") value = data;
             else if (head == "^") value = data.Parent ?? data;
             else if (data.Items is not null)
@@ -267,12 +300,13 @@ internal sealed class EvaluationContext
             return dot < 0 ? value : value is Data nested ? Find(nested, key[(dot + 1)..]) : MissingValue(path);
         }
         object? value = Current is null ? MissingValue(path) : Find(Current, path);
-        if (value is string { Length: 0 }) return MissingValue(path);
+        // Delay text preparation until the body reads _, avoiding double encoding.
+        if (forContext && value is string) return value;
+        if (value is string { Length: 0 } && !(Current?.IsValueContext == true && path == "_")) return MissingValue(path);
         if (value is not Missing && dateTest?.Test(path) == true)
             return TemplateDate.Create(value, dateFormat, dateFormatMode == "GMT", dateLocation);
         if (value is string text)
         {
-            if (text.Length == 0) return MissingValue(path);
             // Internal method arguments have already been prepared by the caller.
             if (Regex.IsMatch(path, @"^\$[0-9]+$")) return text;
             text = text.Replace("\r", "");
@@ -297,7 +331,7 @@ internal sealed class EvaluationContext
         }
         return data;
     }
-    private static object? Materialize(object? value, Data parent)
+    private static object? Materialize(object? value, Data? parent)
     {
         if (value is not JsonElement json) return value;
         return json.ValueKind switch
@@ -394,27 +428,23 @@ internal sealed class EvaluationContext
 
     internal object? Context(object? value, Func<EvaluationContext, object?> body, Func<object?>? fallback = null, Func<EvaluationContext, object?>? replay = null)
     {
+        // A rendered sequence is already output, not a scalar data source.
+        if (value is RenderedList) return Compose(value);
         value = Intermediate(value);
-        if (value is string text)
+        if (value is Missing) return fallback is null ? value : fallback();
+        Data target;
+        if (value is string text && (text.StartsWith('/') || text.StartsWith("http", StringComparison.OrdinalIgnoreCase)))
+            target = ReadContextData(ResolveResource(text), Current);
+        else if (value is string json && (json.StartsWith('{') || json.StartsWith('[')))
         {
-            if (text.StartsWith('/') || text.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            {
-                value = ReadData(ResolveResource(text), Current);
-                EvaluationContext loadedContext = new(this, (Data)value);
-                return replay is null ? body(loadedContext) : loadedContext.Context(replay(loadedContext), body, fallback);
-            }
-            if (!text.StartsWith('{') && !text.StartsWith('[')) return text;
-            using JsonDocument parsed = JsonDocument.Parse(text);
-            value = ReadData(parsed.RootElement, Current);
-            if (replay is not null)
-            {
-                EvaluationContext loadedContext = new(this, (Data)value);
-                return loadedContext.Context(replay(loadedContext), body, fallback);
-            }
+            using JsonDocument parsed = JsonDocument.Parse(json);
+            target = ReadContextData(parsed.RootElement, Current);
         }
-        if (value is null or Missing) return fallback is null ? value : fallback();
-        if (value is not Data) throw new NotImplementedException("Expected an object data context.");
-        return body(new EvaluationContext(this, (Data)value));
+        else
+            return body(new EvaluationContext(this, value as Data ?? ValueContext(value, Current)));
+
+        EvaluationContext loaded = new(this, target);
+        return replay is null ? body(loaded) : loaded.Context(replay(loaded), body, fallback);
     }
     // Adapted from invokeMethods, visitNamedSubtemplate and callMethod in the preserved interpreter.
     // Annotations run before their receiver, with exported include definitions scoped to that call.
@@ -843,7 +873,7 @@ internal sealed class EvaluationContext
     // TemplateData clones grouped records; rebuild parent links instead of retaining source parents.
     private static Data CloneGroupData(Data source, Data? parent)
     {
-        Data copy = new(new(StringComparer.Ordinal), parent);
+        Data copy = new(new(StringComparer.Ordinal), parent) { IsValueContext = source.IsValueContext };
         if (source.Items is not null)
         {
             copy.Items = new();
@@ -852,8 +882,8 @@ internal sealed class EvaluationContext
         else
             foreach (var entry in source.Values)
             {
-                object? value = Materialize(entry.Value, source);
-                copy.Values[entry.Key] = value is Data child ? CloneGroupData(child, copy) : value;
+                // Keep JSON fields lazy so a later context can distinguish a scalar array from records.
+                copy.Values[entry.Key] = entry.Value is Data child ? CloneGroupData(child, copy) : entry.Value;
             }
         return copy;
     }
@@ -886,7 +916,16 @@ internal sealed class EvaluationContext
         }
         Data child = data;
         Data? parent = child.Parent;
-        while (parent is not null && parent.Items is null) { child = parent; parent = parent.Parent; }
+        while (parent is not null && parent.Items is null)
+        {
+            if (parent.IsValueContext && parent.Values["_"] is Data { Items: { } elements })
+            {
+                int position = elements.IndexOf(child);
+                if (position >= 0) return (double)position + 1;
+            }
+            child = parent;
+            parent = parent.Parent;
+        }
         if (parent?.Items is not null)
             for (int i = 0; i < parent.Items.Count; i++) if (ReferenceEquals(child, parent.Items[i])) return (double)i + 1;
         return 1d;

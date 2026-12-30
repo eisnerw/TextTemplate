@@ -12,7 +12,7 @@ internal sealed partial class Indexing(EvaluationContext context) : TemplateUnit
     // Entry point; scoped definitions are registered before rendering.
     internal TemplateContent Evaluate()
     {
-        TemplateValue people = Read("people")
+        TemplateValue people = Read("people", forContext: true)
             .Render(InScope(item => item.renderIndex()));
         TemplateValue index = Field("people")
             .Index([() => EvaluationContext.ParseInteger("2")])
@@ -23,7 +23,7 @@ internal sealed partial class Indexing(EvaluationContext context) : TemplateUnit
         TemplateValue index_3 = Field("people")
             .Index([() => EvaluationContext.ParseInteger("-1")])
             .Render(InScope(item => item.renderName_3()));
-        TemplateValue people_2 = Read("people")
+        TemplateValue people_2 = Read("people", forContext: true)
             .Render(ForItem(item => item.renderJoin_2()));
 
         return Line($$"""
@@ -93,7 +93,7 @@ internal sealed partial class Indexing(EvaluationContext context) : TemplateUnit
     // Source: "templates/indexing.template":6:26
     private TemplateContent renderContent()
     {
-        TemplateValue details = Read("details")
+        TemplateValue details = Read("details", forContext: true)
             .Render(InScope(item => item.renderIndex_2()));
 
         return Line($"{details}");
