@@ -66,8 +66,6 @@ continue to report invalid-date errors.
 - [x] Ordinary method chains on local and shared include units. Apply annotations
   in order, export direct definitions and execute methods even when the result
   is discarded. See `tests/node-reference/dynamic-include-cases.json`.
-- [ ] Nested include visibility. A definition exported by an inner include
-  currently reaches the outermost caller in C# where Node reports it missing.
 - [ ] Too-short Case forms, non-object contexts, and remaining non-scalar
   composition paths. Separate valid legacy behavior from genuine input errors.
 - [ ] Audit generic emitter fallbacks against the frozen grammar and documented
@@ -82,6 +80,13 @@ continue to report invalid-date errors.
   side-effect-free. Do not claim editor debug traces are already reproduced.
 - [ ] ToJson: resolve legacy forms that expose original template source against
   the rule that original source belongs only in generated comments.
+
+## Approved compatibility exception
+
+Generated C# keeps transitive `@Include` visibility. When A includes B and B
+includes C, A can use a subtemplate defined by C. Node reports the subtemplate
+as missing in the `transitive-include-visibility` regression case. This difference
+is accepted. Existing name collision rules remain unchanged.
 
 ## Intentionally deferred
 

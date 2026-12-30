@@ -6,6 +6,8 @@ TextTemplate is an existing template language whose scripts must continue to wor
 
 The initial goal is **compatibility, not language redesign**. Future changes to grammar and semantics may be considered after a dependable A/B test suite exists.
 
+The [approved compatibility exception](COMPLETION.md#approved-compatibility-exception) allows generated C# to retain transitive visibility of included subtemplates.
+
 ## 2. Existing source material
 
 The preserved original repository is `../texttemplate-editor` (`https://github.com/eisnerw/texttemplate-editor`). Useful paths include:

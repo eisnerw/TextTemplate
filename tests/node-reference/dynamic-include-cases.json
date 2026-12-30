@@ -147,5 +147,16 @@
     "script": "{[ok].@Include('#packnamed')}\nSubtemplates:\n{#packnamed:[hello].#decorate('x')}\n{#decorate:[{$0}{$1}]}",
     "data": {},
     "expected": "ok"
+  },
+  {
+    "name": "transitive-include-visibility",
+    "script": "{[{#hello}].@Include('#mid')}",
+    "shared": {
+      "mid": "[].@Include('#leaf')",
+      "leaf": "[\nSubtemplates:\n{#hello:[world]}]"
+    },
+    "data": {},
+    "expected": "",
+    "exitCode": 1
   }
 ]

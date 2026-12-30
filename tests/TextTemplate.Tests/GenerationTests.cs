@@ -505,6 +505,14 @@ public sealed class GenerationTests
                 (int Exit, string Output, string Error) Render(string? overrideZone) =>
                     RunInTimeZone(overrideZone, "dotnet", root, "bin/runner/TextTemplate.Runner.dll", "--template", name, "--data-file", dataFile, "--data-root", resourceRoot);
                 var actual = Render(zone);
+                // Approved exception in COMPLETION.md. C# retains indirectly included definitions.
+                if (suite == "dynamic-include" && name == "transitive-include-visibility")
+                {
+                    Assert.Contains("Subtemplate #hello not found", reference.Error);
+                    Assert.True(actual.Exit == 0, actual.Error);
+                    Match("world", actual.Output, name + " C#");
+                    continue;
+                }
                 if (zone == "America/New_York" && expectedExit == 0)
                 {
                     // Unset the override on a UTC host to exercise the generated default.
