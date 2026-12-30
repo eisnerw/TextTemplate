@@ -54,8 +54,12 @@ continue to report invalid-date errors.
 - [x] Dynamic `@MultilineStyle` and `@BulletStyle` with fields, mixed literal
   arguments, inline templates and method calls. Invalid styles fail validation.
   Numeric bullet styles fail only when selected for rendering.
-- [ ] Check dynamic `@Falsy`, `@BulletMode` and `@DefaultIndent` arguments and
-  audit remaining argument forms against the grammar.
+- [x] Dynamic `@Falsy` accepts regex values from `@.falsy` and `@.dateTest`.
+  Strings containing regex text fail validation. Dynamic `@BulletMode` uses
+  the first argument, ignoring case. Dynamic `@DefaultIndent` uses JavaScript
+  integer parsing, including hexadecimal prefixes, and accepts widths 1–25.
+  See `tests/node-reference/annotation-cases.json` for scope and error cases.
+- [ ] Audit remaining annotation argument forms against the grammar.
 - [ ] Additional include-unit layouts and include chains that still emit stubs.
 - [ ] Too-short Case forms, non-object contexts, and remaining non-scalar
   composition paths. Separate valid legacy behavior from genuine input errors.

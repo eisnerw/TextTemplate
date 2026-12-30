@@ -274,13 +274,17 @@ public sealed class CSharpEmitter
             return (lambda ? context + " => " : "") + context + ".WithDefaultIndent(" + (args.Count == 0 ? "null" : Quote(args[0].Kind == SyntaxKind.String ? DecodeString(args[0].Value!) : args[0].Value!)) + ")";
         if (call.Value == "@Falsy" && (args.Count == 0 || args.Count == 1 && args[0].Kind == SyntaxKind.Regex))
             return (lambda ? context + " => " : "") + context + ".WithFalsy(" + (args.Count == 0 ? "null" : "new TemplateRegex(" + Quote(args[0].Value!) + ", " + "SourceLocation()" + ")") + ")";
-        if (call.Value is "@DateTest" or "@DateFormat" or "@EncodeDataFor" or "@ValueFunction" or "@MultilineStyle" or "@BulletStyle" && source is not null)
+        if (call.Value is "@DateTest" or "@DateFormat" or "@EncodeDataFor" or "@ValueFunction" or "@MultilineStyle" or "@BulletStyle"
+            or "@Falsy" or "@BulletMode" or "@DefaultIndent" && source is not null)
         {
             string AnnotationArgument(SyntaxNode arg) => arg.Kind switch
             {
                 SyntaxKind.String => Quote(DecodeString(arg.Value!)),
                 SyntaxKind.Number => "EvaluationContext.ParseInteger(" + Quote(arg.Value!) + ")",
                 SyntaxKind.Regex => "new TemplateRegex(" + Quote(arg.Value!) + ", " + "SourceLocation()" + ")",
+                SyntaxKind.Identifier when arg.Value == "@.falsy" => context + ".FalsyPattern",
+                SyntaxKind.Identifier when arg.Value == "@.dateTest" => context + ".DatePattern",
+                SyntaxKind.Identifier when arg.Value == "@.bulletMode" => context + ".BulletMode",
                 SyntaxKind.Identifier => context + ".Lookup(" + Quote(arg.Value!) + ")",
                 _ => context + ".Each(ForItem(item => item." + Emit(arg, source) + "()))"
             };
@@ -290,7 +294,12 @@ public sealed class CSharpEmitter
                 "@EncodeDataFor" => "WithEncoding",
                 _ => "With" + call.Value[1..]
             };
-            if (call.Value is "@MultilineStyle" or "@BulletStyle")
+            if (call.Value is "@Falsy" or "@BulletMode" or "@DefaultIndent")
+            {
+                method = "WithComputed" + call.Value[1..];
+                arguments = "() => [" + arguments + "]";
+            }
+            else if (call.Value is "@MultilineStyle" or "@BulletStyle")
             {
                 if (args.Any(arg => arg.Kind != SyntaxKind.String))
                     arguments = "() => [" + arguments + "]";

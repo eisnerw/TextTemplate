@@ -156,5 +156,202 @@
     },
     "expected": "prefix  one \n two !",
     "exitCode": 1
+  },
+  {
+    "name": "falsy-dynamic-field",
+    "script": "{[{value=>[yes],[no]}].@Falsy(pattern)}",
+    "data": {
+      "value": "0",
+      "pattern": "^0$"
+    },
+    "expected": "yes",
+    "exitCode": 1
+  },
+  {
+    "name": "falsy-dynamic-inline",
+    "script": "{[{value=>[yes],[no]}].@Falsy([/^0$/])}",
+    "data": {
+      "value": "0"
+    },
+    "expected": "yes",
+    "exitCode": 1
+  },
+  {
+    "name": "falsy-dynamic-inherited",
+    "script": "{[{[{value=>[yes],[no]}].@Falsy(@.falsy)}].@Falsy(/^0$/)}",
+    "data": {
+      "value": "0"
+    },
+    "expected": "no"
+  },
+  {
+    "name": "falsy-dynamic-date",
+    "script": "{[{[{value=>[yes],[no]}].@Falsy(@.dateTest)}].@DateTest(/^0$/)}",
+    "data": {
+      "value": "0"
+    },
+    "expected": "no"
+  },
+  {
+    "name": "falsy-dynamic-many",
+    "script": "{[{value=>[yes],[no]}].@Falsy(/x/,/y/)}",
+    "data": {
+      "value": "0"
+    },
+    "expected": "yes",
+    "exitCode": 1
+  },
+  {
+    "name": "bulletmode-dynamic-inherited",
+    "script": "{[{.} top\n   {.} child\nplain\n   {.} next].@BulletStyle('1.','a.').@BulletMode('explicit').@BulletMode(@.bulletMode)}",
+    "data": {},
+    "expected": "1. top\n   a. child\nplain\n   b. next"
+  },
+  {
+    "name": "bulletmode-dynamic-field",
+    "script": "{[{.} top\n   {.} child\nplain\n   {.} next].@BulletStyle('1.','a.').@BulletMode(mode)}",
+    "data": {
+      "mode": "ExPLicit"
+    },
+    "expected": "1. top\n   a. child\nplain\n   b. next"
+  },
+  {
+    "name": "bulletmode-dynamic-implicit",
+    "script": "{[{.} top\n   {.} child\nplain\n   {.} next].@BulletStyle('1.','a.').@BulletMode(mode)}",
+    "data": {
+      "mode": "implicit"
+    },
+    "expected": "1. top\n   a. child\nplain\n   a. next"
+  },
+  {
+    "name": "bulletmode-dynamic-inline",
+    "script": "{[{.} top\n   {.} child\nplain\n   {.} next].@BulletStyle('1.','a.').@BulletMode([ex{part}])}",
+    "data": {
+      "part": "plicit"
+    },
+    "expected": "1. top\n   a. child\nplain\n   b. next"
+  },
+  {
+    "name": "bulletmode-dynamic-method",
+    "script": "{[{.} top\n   {.} child\nplain\n   {.} next].@BulletStyle('1.','a.').@BulletMode(mode.ToLower())}",
+    "data": {
+      "mode": "explicit"
+    },
+    "expected": "1. top\n   a. child\nplain\n   a. next"
+  },
+  {
+    "name": "bulletmode-dynamic-bad",
+    "script": "{[{.} top\n   {.} child\nplain\n   {.} next].@BulletStyle('1.','a.').@BulletMode(mode)}",
+    "data": {
+      "mode": "bogus"
+    },
+    "expected": "1. top\n   a. child\nplain\n   a. next",
+    "exitCode": 1
+  },
+  {
+    "name": "bulletmode-dynamic-extra",
+    "script": "{[{.} top\n   {.} child\nplain\n   {.} next].@BulletStyle('1.','a.').@BulletMode(mode,'ignored')}",
+    "data": {
+      "mode": "explicit"
+    },
+    "expected": "1. top\n   a. child\nplain\n   b. next"
+  },
+  {
+    "name": "defaultindent-dynamic-field",
+    "script": "{[{.} names: {items:[{name}]}].@BulletStyle('1.','a.').@DefaultIndent(width)}",
+    "data": {
+      "items": [
+        {
+          "name": "A"
+        },
+        {
+          "name": "B"
+        }
+      ],
+      "width": 4
+    },
+    "expected": "1. names: \n    a. A\n    b. B"
+  },
+  {
+    "name": "defaultindent-dynamic-inline",
+    "script": "{[{.} names: {items:[{name}]}].@BulletStyle('1.','a.').@DefaultIndent([{width} spaces])}",
+    "data": {
+      "items": [
+        {
+          "name": "A"
+        },
+        {
+          "name": "B"
+        }
+      ],
+      "width": 5
+    },
+    "expected": "1. names: \n     a. A\n     b. B"
+  },
+  {
+    "name": "defaultindent-dynamic-method",
+    "script": "{[{.} names: {items:[{name}]}].@BulletStyle('1.','a.').@DefaultIndent(width.Trim())}",
+    "data": {
+      "items": [
+        {
+          "name": "A"
+        },
+        {
+          "name": "B"
+        }
+      ],
+      "width": "2"
+    },
+    "expected": "1. names: \n   a. A\n   b. B"
+  },
+  {
+    "name": "defaultindent-dynamic-bad",
+    "script": "{[{.} names: {items:[{name}]}].@BulletStyle('1.','a.').@DefaultIndent(width)}",
+    "data": {
+      "items": [
+        {
+          "name": "A"
+        },
+        {
+          "name": "B"
+        }
+      ],
+      "width": 26
+    },
+    "expected": "1. names: \n   a. A\n   b. B",
+    "exitCode": 1
+  },
+  {
+    "name": "defaultindent-dynamic-hex",
+    "script": "{[{.} names: {items:[{name}]}].@BulletStyle('1.','a.').@DefaultIndent(width)}",
+    "data": {
+      "items": [
+        {
+          "name": "A"
+        },
+        {
+          "name": "B"
+        }
+      ],
+      "width": "0x06"
+    },
+    "expected": "1. names: \n      a. A\n      b. B"
+  },
+  {
+    "name": "defaultindent-dynamic-many",
+    "script": "{[{.} names: {items:[{name}]}].@BulletStyle('1.','a.').@DefaultIndent(width,2)}",
+    "data": {
+      "items": [
+        {
+          "name": "A"
+        },
+        {
+          "name": "B"
+        }
+      ],
+      "width": 3
+    },
+    "expected": "1. names: \n   a. A\n   b. B",
+    "exitCode": 1
   }
 ]

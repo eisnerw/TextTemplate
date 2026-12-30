@@ -467,6 +467,31 @@ internal sealed class EvaluationContext
         child.dateLocation = location;
         return child;
     }
+    internal TemplateRegex? FalsyPattern => falsy;
+    internal TemplateRegex? DatePattern => dateTest;
+    internal string BulletMode => bulletMode;
+
+    // invokeMethods restores a copy of the annotations after a nested call.
+    // Validate the arguments even when the resulting change is discarded.
+    private EvaluationContext ApplyComputedAnnotation(Func<object?[]> evaluate, Func<object?[], EvaluationContext> apply)
+    {
+        int before = invocations.Value;
+        EvaluationContext updated = apply(Array.ConvertAll(evaluate(), Intermediate));
+        return before == invocations.Value ? updated : this;
+    }
+    internal EvaluationContext WithComputedFalsy(Func<object?[]> evaluate)
+        => ApplyComputedAnnotation(evaluate, args => args is [TemplateRegex pattern]
+            ? WithFalsy(pattern)
+            : throw new InvalidOperationException("@Falsy takes a single regular expression"));
+    internal EvaluationContext WithComputedBulletMode(Func<object?[]> evaluate)
+        => ApplyComputedAnnotation(evaluate, args => args is [string mode, ..]
+            ? WithBulletMode(mode)
+            : throw new InvalidOperationException("Invalid Bullet Mode"));
+    internal EvaluationContext WithComputedDefaultIndent(Func<object?[]> evaluate)
+        => ApplyComputedAnnotation(evaluate, args => args is [var amount]
+            ? WithDefaultIndent(Builtins.JsString(amount))
+            : throw new InvalidOperationException("@DefaultIndent takes a single argument"));
+
     internal EvaluationContext WithFalsy(TemplateRegex? pattern)
     {
         EvaluationContext child = new EvaluationContext(this, Current);
@@ -478,25 +503,12 @@ internal sealed class EvaluationContext
     internal sealed record Bullet(string Marker, string? DefaultIndent);
     internal Bullet CreateBullet(string marker) => new(marker, defaultIndent);
     internal EvaluationContext WithBulletStyle(Func<object?[]> evaluate)
-    {
-        int before = invocations.Value;
-        object[] styles = Array.ConvertAll(evaluate(), value =>
-        {
-            object? style = Intermediate(value);
-            return style is string or double or bool ? style
-                : throw new InvalidOperationException("ERROR: invalid argument for bullet style");
-        });
-        return before == invocations.Value ? SetBulletStyles(styles) : this;
-    }
+        => ApplyComputedAnnotation(evaluate, args => SetBulletStyles(Array.ConvertAll(args, style =>
+            style is string or double or bool ? style
+                : throw new InvalidOperationException("ERROR: invalid argument for bullet style"))));
     internal EvaluationContext WithMultilineStyle(Func<object?[]> evaluate)
-    {
-        int before = invocations.Value;
-        string[] styles = Array.ConvertAll(evaluate(), value => Intermediate(value) as string
-            ?? throw new InvalidOperationException("ERROR: invalid argument for multiline style"));
-        // A nested invocation restores the active annotations, but validation still runs.
-        EvaluationContext styled = WithMultilineStyle(styles);
-        return before == invocations.Value ? styled : this;
-    }
+        => ApplyComputedAnnotation(evaluate, args => WithMultilineStyle(Array.ConvertAll(args, style =>
+            style as string ?? throw new InvalidOperationException("ERROR: invalid argument for multiline style"))));
     internal EvaluationContext WithBulletStyle(params string[] styles)
         => SetBulletStyles((string[])styles.Clone());
     private EvaluationContext SetBulletStyles(object[] styles)
@@ -515,7 +527,7 @@ internal sealed class EvaluationContext
     }
     internal EvaluationContext WithDefaultIndent(string? amount)
     {
-        double width = amount is null ? 0 : ParseInteger(amount);
+        double width = amount is null ? 0 : Builtins.ParseInteger(amount, "@DefaultIndent");
         if (amount is not null && (double.IsNaN(width) || width < 1 || width > 25))
             throw new InvalidOperationException("@DefaultIndent takes a numerical argument between 1 and 25");
         EvaluationContext child = new(this, Current);
