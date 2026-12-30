@@ -78,7 +78,7 @@ public sealed class CSharpEmitter
         var mainMap = new List<string>(); var sharedMap = new List<string>(); var importMap = new List<string>();
         var unitNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "TemplateExtensions", "TemplateExtensionRegistration", "ExtensionAnnotation", "IntrinsicAnnotations", "ExtensionCall", "ExtensionArguments", "ExtensionContext", "ValueLookup", "TemplateDebug", "TemplateJson", "TemplateValue", "GeneratedTemplates", "EvaluationContext", "TemplateContent", "TemplateUnit", "Builtins", "NodeCasing", "NodeIdentifiers", "TemplateRegex", "TemplateDate", "BulletIndent", "SubtemplateDefinitions", "Common",
+            "TemplateExtensions", "TemplateExtensionRegistration", "ExtensionAnnotation", "IntrinsicAnnotations", "ExtensionCall", "ExtensionArguments", "ExtensionContext", "ValueLookup", "TemplateDiagnostic", "TemplateDiagnostics", "TemplateDiagnosticKind", "TemplateDebug", "TemplateJson", "TemplateValue", "GeneratedTemplates", "EvaluationContext", "TemplateContent", "TemplateUnit", "Builtins", "NodeCasing", "NodeIdentifiers", "TemplateRegex", "TemplateDate", "BulletIndent", "SubtemplateDefinitions", "Common",
             "System", "StringComparer", "StringComparison", "JsonElement", "JsonDocument", "JsonValueKind",
             "Dictionary", "List", "Func", "Action", "Regex", "CultureInfo", "Math", "Console", "File",
             "Exception", "ArgumentException", "InvalidOperationException", "NotImplementedException"
@@ -120,15 +120,16 @@ public sealed class CSharpEmitter
             "    private static readonly Dictionary<string, Func<EvaluationContext, object?>> Shared = new(StringComparer.Ordinal)\n    {\n" + string.Join("\n", sharedMap) + "\n    };\n" +
             "    private static readonly Dictionary<string, Func<EvaluationContext, EvaluationContext>> Imports = new(StringComparer.Ordinal)\n    {\n" + string.Join("\n", importMap) + "\n    };\n" +
             "    public static string Render(string name, object? data, string? dataRoot = null,\n" +
-            "        TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null)\n" +
+            "        TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null,\n        Action<TemplateDiagnostic>? diagnostics = null, bool reportMissing = false)\n" +
             "    {\n" +
             "        JsonElement? input = data is null ? null : EvaluationContext.FromHostData(data);\n" +
-            "        return Render(name, input, dataRoot, extensions, reportError, resolveData);\n" +
+            "        return Render(name, input, dataRoot, extensions, reportError, resolveData, diagnostics, reportMissing);\n" +
             "    }\n\n" +
             "    public static string Render(string name, JsonElement? data = null, string? dataRoot = null,\n" +
-            "        TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null)\n    {\n" +
+            "        TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null,\n        Action<TemplateDiagnostic>? diagnostics = null, bool reportMissing = false)\n    {\n" +
             "        if (!Templates.TryGetValue(name, out Func<EvaluationContext, object?>? template)) throw new ArgumentException(\"Unknown template: \" + name);\n" +
-            "        return (string)EvaluationContext.At(nameof(GeneratedTemplates), () => new EvaluationContext(data, Shared, dataRoot, Imports, extensions, reportError, resolveData).Render(template) ?? \"\")!;\n    }\n\n" + "}\n");
+            "        var context = new EvaluationContext(data, Shared, dataRoot, Imports, extensions, reportError, resolveData, diagnostics, reportMissing);\n" +
+            "        return context.Render(template) ?? \"\";\n    }\n\n" + "}\n");
         files.Add("Support/EvaluationContext.cs", header + runtime);
         files.Add("Support/TemplateUnit.cs", header + UnitSupport);
         files.Add("Support/TemplateExtensions.cs", header + ReadSupport("StandaloneExtensions.cs.txt") + "\n" + ReadSupport("IntrinsicAnnotations.cs"));
@@ -198,15 +199,21 @@ public sealed class CSharpEmitter
                 }
                 return Value(receiver()).Apply(value => method(new ExtensionCall(context, EvaluationContext.Intermediate(value), arguments)).Raw);
             }
-            protected TemplateValue Read(string path, bool forContext = false) => Value(context.Lookup(path,
-                forContext ? EvaluationContext.LookupKind.Context : EvaluationContext.LookupKind.Output));
+            protected TemplateValue Read(string path, bool forContext = false,
+                [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+                [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+                => Value(context.Lookup(path,
+                    forContext ? EvaluationContext.LookupKind.Context : EvaluationContext.LookupKind.Output, file, line));
             protected TemplateValue Collect(Func<EvaluationContext, object?> body) => Value(context.Receiver(body));
             protected TemplateValue Collect(object? literal) => Collect(_ => literal);
             protected void RegisterEach(SubtemplateDefinitions definitions, string name, Func<TUnit, object?> body, Func<TUnit, EvaluationContext> import)
                 => definitions.AddEach(name, create, body, import);
             protected TemplateContent WithScope(Action<SubtemplateDefinitions> register, Func<TUnit, TemplateContent> body)
                 => WithDefinitions(register, child => body(create(child)));
-            protected TemplateValue Field(string path) => Value(context.Receiver(item => item.Lookup(path)));
+            protected TemplateValue Field(string path,
+                [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+                [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+                => Value(context.Receiver(item => item.Lookup(path, file: file, line: line)));
             protected TemplateValue Subtemplate(string name) => Value(context.Receiver(item => item.Named(name)));
             protected object? EvaluateSubtemplate(string name) => context.Each(item => item.Named(name));
             [System.Diagnostics.DebuggerStepThrough]
@@ -222,12 +229,21 @@ public sealed class CSharpEmitter
             protected object? Each(Func<EvaluationContext, object?> body) => context.Each(body);
             // Collect method input in each current item context before invoking the method.
             protected object? MethodInput(Func<EvaluationContext, object?> body) => context.Receiver(body);
-            protected object? MethodInput(string path) => MethodInput(itemContext => itemContext.Lookup(path));
+            protected object? MethodInput(string path,
+                [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+                [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+                => MethodInput(itemContext => itemContext.Lookup(path, file: file, line: line));
             protected object? SubtemplateInput(string name) => MethodInput(itemContext => itemContext.Named(name));
             // Apply legacy truth rules to a lookup without converting its value to text.
-            protected bool IsTruthy(string path) => context.TestCondition(Get(path));
-            protected object? Get(string path, bool forComparison = false) => context.Lookup(path,
-                forComparison ? EvaluationContext.LookupKind.Comparison : EvaluationContext.LookupKind.Ordinary);
+            protected bool IsTruthy(string path,
+                [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+                [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+                => context.TestCondition(Get(path, file: file, line: line));
+            protected object? Get(string path, bool forComparison = false,
+                [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+                [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+                => context.Lookup(path,
+                    forComparison ? EvaluationContext.LookupKind.Comparison : EvaluationContext.LookupKind.Ordinary, file, line);
             protected object? Named(string name) => context.Named(name);
             protected static TemplateContent Line(EvaluationContext.StructuredText text) => EvaluationContext.Text(text);
             protected object? InContext(object? value, Func<EvaluationContext, object?> body, Func<object?>? fallback = null, Func<EvaluationContext, object?>? replay = null)
@@ -889,7 +905,7 @@ public sealed class CSharpEmitter
                     expression = Fluent(Call(node.Children[0])) + ".ToJson().Raw";
                 }
                 // No-argument Count retains its distinct legacy counting rules.
-                else if (node.Value!.StartsWith('#') || (node.Value == "Count" && !node.Children.Skip(1).SelectMany(child => child.Children).Any()) || node.Value is "Index" or "EncodeFor" or "ToDate" or "Compose" or "IfMissing" or "Join" or "Align" or "Trim" or "StartsWith" or "EndsWith" or "Contains" or "Replace" or "Substr" or "IndexOf" or "LastIndexOf" or "EndIndexOf" or "ToUpper" or "ToLower" or "GreaterThan" or "LessThan" or "Matches" or "Assert")
+                else if (node.Value!.StartsWith('#') || (node.Value == "Count" && !node.Children.Skip(1).SelectMany(child => child.Children).Any()) || node.Value is "Log" or "Index" or "EncodeFor" or "ToDate" or "Compose" or "IfMissing" or "Join" or "Align" or "Trim" or "StartsWith" or "EndsWith" or "Contains" or "Replace" or "Substr" or "IndexOf" or "LastIndexOf" or "EndIndexOf" or "ToUpper" or "ToLower" or "GreaterThan" or "LessThan" or "Matches" or "Assert")
                 {
                     string arguments = string.Join(", ", node.Children.Skip(1).SelectMany(child => child.Children).Select(arg => "() => " + Call(arg)));
                     string input = ReferenceEquals(node.Children[0], replayReceiver) ? "Context.Current" : node.Children[0].Kind == SyntaxKind.Call || receiver.Value?.StartsWith('^') == true ? Call(node.Children[0]) : node.Children[0].Kind == SyntaxKind.Identifier && !node.Children[0].Value!.StartsWith('@')
@@ -900,7 +916,9 @@ public sealed class CSharpEmitter
                     string fluentInput = node.Value == "Compose" && node.Children[0].Kind == SyntaxKind.Identifier
                         ? Fluent(Call(node.Children[0])) : Fluent(input);
                     string prefix = node.Value.StartsWith('#') ? Quote(node.Value[1..]) : "";
-                    string deferredArguments = arguments.Length > 0 && node.Value is "ToDate" or "EncodeFor" or "Join" or "Index" ? "[" + arguments + "]" : arguments;
+                    bool useArray = node.Value == "Log" ||
+                        (arguments.Length > 0 && node.Value is "ToDate" or "EncodeFor" or "Join" or "Index");
+                    string deferredArguments = useArray ? "[" + arguments + "]" : arguments;
                     expression = fluentInput + "\n            ." + (node.Value.StartsWith('#') ? "Call" : node.Value) + "(" + prefix +
                         (prefix.Length > 0 && deferredArguments.Length > 0 ? ", " : "") + deferredArguments + ").Raw";
                 }

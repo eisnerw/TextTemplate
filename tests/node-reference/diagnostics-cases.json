@@ -1,0 +1,48 @@
+[
+  {
+    "name": "log-values",
+    "script": "{name.Log()}|{name.Log(\"here\")}|{[hello].Log()}",
+    "data": {
+      "name": "Ann"
+    },
+    "expected": "Ann|Ann|hello",
+    "logs": [
+      "Ann",
+      "here",
+      "hello"
+    ]
+  },
+  {
+    "name": "log-arity",
+    "script": "{name.Log(name.Log(\"first\"),name.Log(\"second\"))}",
+    "data": {
+      "name": "Ann"
+    },
+    "expected": "Ann",
+    "logs": [
+      "first"
+    ],
+    "exitCode": 1,
+    "preserveErrorOutput": true
+  },
+  {
+    "name": "log-lazy",
+    "script": "{absent=>[{name.Log()}],[safe]}",
+    "data": {
+      "name": "Ann"
+    },
+    "expected": "safe",
+    "logs": []
+  },
+  {
+    "name": "log-missing",
+    "script": "{name.Log(none)}",
+    "data": {
+      "name": "Ann"
+    },
+    "expected": "Ann",
+    "logs": [
+      "Missing value for none"
+    ]
+  }
+]

@@ -1,3 +1,58 @@
+public enum TemplateDiagnosticKind { Error, Log, MissingValue }
+
+public sealed record TemplateDiagnostic(TemplateDiagnosticKind Kind, string Message, string File, int Line)
+{
+    public override string ToString() => $"{Kind} {Path.GetFileName(File)}:{Line} {Message}";
+}
+
+// One sink per render, shared by child contexts. A failing host callback must
+// never be called again to report its own exception.
+internal sealed class TemplateDiagnostics(Action<TemplateDiagnostic> sink, bool reportMissing)
+{
+    internal bool ReportMissing => reportMissing;
+    internal bool Delivering { get; private set; }
+
+    internal void Emit(TemplateDiagnosticKind kind, string message, string file, int line)
+    {
+        Delivering = true;
+        sink(new TemplateDiagnostic(kind, message, file, line));
+        Delivering = false;
+    }
+
+    internal void Error(string message, string location)
+    {
+        int separator = location.LastIndexOf(':');
+        if (separator >= 0 && int.TryParse(location[(separator + 1)..], out int line))
+            Emit(TemplateDiagnosticKind.Error, message, location[..separator], line);
+        else
+            Emit(TemplateDiagnosticKind.Error, message, location, 0);
+    }
+
+    internal void Failure(Exception error)
+    {
+        // Existing runtime exceptions carry a generated file:line prefix.
+        Match prefix = Regex.Match(error.Message, @"^(?:GeneratedTemplates: )?(.+?\.cs:\d+): ");
+        if (prefix.Success)
+        {
+            Error(error.Message[prefix.Length..], prefix.Groups[1].Value);
+            return;
+        }
+        // A host or helper exception may have no location in its message.
+        // Prefer the nearest generated template frame when symbols are available.
+        foreach (var frame in new System.Diagnostics.StackTrace(error, true).GetFrames())
+        {
+            if (frame.GetFileName() is not string file || frame.GetFileLineNumber() == 0) continue;
+            Type? owner = frame.GetMethod()?.DeclaringType;
+            while (owner?.DeclaringType is Type outer) owner = outer;
+            if (owner?.BaseType is not { IsGenericType: true } parent ||
+                parent.GetGenericTypeDefinition() != typeof(TemplateUnit<>)) continue;
+            Emit(TemplateDiagnosticKind.Error, error.Message, file, frame.GetFileLineNumber());
+            return;
+        }
+        Error(error.Message, nameof(GeneratedTemplates));
+    }
+}
+
 // Debug inspection reads stored values only. It never follows parent links,
 // materializes data or invokes callbacks. Already-evaluated content is rendered
 // in an isolated context, never against the live context or its numbering state.

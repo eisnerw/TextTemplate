@@ -207,6 +207,10 @@ public sealed class GenerationTests
                 ["annotation"] = "{[{name}|{missing}|{[{missing}].@MissingValue('inner')}].@Initialize(name.tick()).@Capture(name.ToLower())}|{name}\n{missing}\nend",
                 ["annotationInclude"] = "{[{#message}].@Include('#pack')}",
                 ["unknownAnnotation"] = "{[{name.tick()}].@Unregistered(name.tick())}",
+                ["logProbe"] = "{name.Log(name.tick())}",
+                ["logData"] = "{name.Log(pets)}",
+                ["logError"] = "{name.Log('first','second')}",
+                ["logMissing"] = "{person:[{missing.IfMissing('ok')}]}",
                 ["unknown"] = "{name.unregistered(name.UnregisteredOperand())}"
             };
             foreach (var entry in scripts) File.WriteAllText(Path.Combine(input, "templates", entry.Key + ".template"), entry.Value);
@@ -268,6 +272,39 @@ public sealed class GenerationTests
                             if (!error.Message.Contains("Annotation @Unregistered") || !error.Message.Contains(".cs:")) throw;
                         }
                         if (calls != 2) throw new Exception("Argument evaluation count");
+                        var events = new System.Collections.Generic.List<TemplateDiagnostic>();
+                        if (GeneratedTemplates.Render("logProbe", data.RootElement, extensions: extensions) != "Alice" || calls != 3)
+                            throw new Exception("Log skipped an operand without a listener");
+                        extensions.AddMethod("Log", call => TemplateValue.From("override"));
+                        if (GeneratedTemplates.Render("logProbe", data.RootElement, extensions: extensions, diagnostics: events.Add) != "override" ||
+                            calls != 3 || events.Count != 0) throw new Exception("Log override");
+                        var input = new { name = "Alice", pets = new[] { new { id = 1 }, new { id = 2 } }, person = new { } };
+                        if (GeneratedTemplates.Render("logData", input, diagnostics: events.Add) != "Alice" ||
+                            events[0].Message != "[{\"id\":1},{\"id\":2}]") throw new Exception("Log data " + events[0]);
+                        if (GeneratedTemplates.Render("logMissing", input, diagnostics: events.Add, reportMissing: true) != "ok" ||
+                            events.Count != 2 || events[1].Kind != TemplateDiagnosticKind.MissingValue ||
+                            !events[1].File.EndsWith("LogMissing.cs") || events[1].Line <= 0) throw new Exception("Missing event " + events[^1]);
+                        try { GeneratedTemplates.Render("logError", input, diagnostics: events.Add); throw new Exception("Error suppressed"); }
+                        catch (InvalidOperationException) { }
+                        int errors = 0;
+                        if (GeneratedTemplates.Render("logError", input, reportError: _ => errors++, diagnostics: events.Add) != "Alice" ||
+                            errors != 1 || events.Count != 4 || events[2].Kind != TemplateDiagnosticKind.Error ||
+                            events[3].Kind != TemplateDiagnosticKind.Error || events[2].Line <= 0 || events[2] != events[3])
+                            throw new Exception("Error reporting");
+                        events.Clear();
+                        var failing = new TemplateExtensions().AddMethod("tick", _ => throw new Exception("host method failed"));
+                        try {
+                            GeneratedTemplates.Render("logProbe", input, extensions: failing, diagnostics: events.Add);
+                            throw new Exception("Suppressed host method failure");
+                        } catch (Exception error) when (error.Message == "host method failed") { }
+                        if (events.Count != 1 || events[0].Kind != TemplateDiagnosticKind.Error ||
+                            events[0].Message != "host method failed" || !events[0].File.EndsWith("LogProbe.cs") || events[0].Line <= 0)
+                            throw new Exception("Host method error location");
+                        int deliveries = 0;
+                        try {
+                            GeneratedTemplates.Render("logData", input, diagnostics: _ => { deliveries++; throw new Exception("host"); });
+                            throw new Exception("Suppressed sink failure");
+                        } catch (Exception error) when (error.Message == "host" && deliveries == 1) { }
                         var emptyContext = new EvaluationContext(null, new System.Collections.Generic.Dictionary<string, Func<EvaluationContext, object?>>(),
                             extensions: new TemplateExtensions()
                                 .AddMethod("GroupBy", call => { call.RequireArgumentCount(0); return TemplateValue.From("empty"); })
@@ -425,6 +462,7 @@ public sealed class GenerationTests
     }
 
     [Theory]
+    [InlineData("diagnostics")]
     [InlineData("structured-errors")]
     [InlineData("equality")]
     [InlineData("render-data")]
@@ -514,6 +552,36 @@ public sealed class GenerationTests
                 (int Exit, string Output, string Error) Render(string? overrideZone) =>
                     RunInTimeZone(overrideZone, "dotnet", root, "bin/runner/TextTemplate.Runner.dll", "--template", name, "--data-file", dataFile, "--data-root", resourceRoot);
                 var actual = Render(zone);
+                if (suite == "diagnostics")
+                {
+                    var report = RunInTimeZone(zone, "node", Repository(), "tools/node-reference/cli.mjs",
+                        "--template", name, "--template-root", root, "--data-file", dataFile, "--report-json");
+                    Assert.Equal(expectedExit, report.Exit);
+                    using var trace = JsonDocument.Parse(report.Output);
+                    string[] nodeLogs = trace.RootElement.GetProperty("debugLog").EnumerateArray()
+                        .Select(entry => entry.GetString()!).Where(entry => entry.StartsWith("0\tlogging: ", StringComparison.Ordinal)).ToArray();
+                    string[] logs = actual.Error.Split('\n').Where(line => line.StartsWith("Log ", StringComparison.Ordinal)).ToArray();
+                    Assert.Equal(item.GetProperty("logs").GetArrayLength(), logs.Length);
+                    Assert.Equal(nodeLogs.Length, logs.Length);
+                    for (int i = 0; i < logs.Length; i++)
+                    {
+                        Assert.Matches(@"^Log .+\.cs:[1-9]\d* ", logs[i]);
+                        string expectedLog = item.GetProperty("logs")[i].GetString()!;
+                        Assert.Contains(expectedLog, nodeLogs[i]);
+                        Assert.EndsWith(" " + expectedLog, logs[i].TrimEnd());
+                    }
+                    Assert.DoesNotContain("MissingValue ", actual.Error);
+                    if (name == "log-arity") Assert.Contains("too many arguments for Log()", actual.Error);
+                    if (name == "log-lazy")
+                    {
+                        var traced = RunInTimeZone(zone, "dotnet", root, "bin/runner/TextTemplate.Runner.dll",
+                            "--template", name, "--data-file", dataFile, "--report-missing");
+                        Assert.Equal(0, traced.Exit);
+                        Assert.Equal(actual.Output, traced.Output);
+                        Assert.Contains("MissingValue ", traced.Error);
+                        Assert.Contains("Missing value for absent", traced.Error);
+                    }
+                }
                 if (suite == "switch" && expectedExit != 0 && name.StartsWith("case-short-", StringComparison.Ordinal))
                 {
                     Assert.Contains("Too few arguments for the Case method", reference.Error);

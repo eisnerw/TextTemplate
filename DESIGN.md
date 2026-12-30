@@ -967,9 +967,8 @@ This supersedes earlier stub lists for the forms above. Remaining date stubs cov
 year zero, non-scalar inputs, and uncharacterized parsing forms; duplicate and
 escaped/supplementary regex capture names are also unfinished. Inline-template
 calls remain deferred because the attempted form does not work in the legacy
-interpreter; named templates provide the substitute. Log/@Debug await the logging
-design. Other
-existing stubs (including HTTP resources and recognized-date EncodeFor) are not
+interpreter; named templates provide the substitute. See DIAGNOSTICS.md for current logging
+coverage. Other existing stubs (including HTTP resources and recognized-date EncodeFor) are not
 claimed as implemented by this increment.
 
 
@@ -1004,7 +1003,7 @@ This supersedes the earlier capture-name stub list. New names, date parsing,
 date encoding, replacement, and include-scope cases are frozen under
 `tests/node-reference/`, with runnable reference templates and provenance snapshots.
 
-The current remaining work is tracked in COMPLETION.md. Log/@Debug and
+The current remaining work is tracked in COMPLETION.md. Scoped @Debug and
 external-resource hosting remain separate design items, not silently substituted
 implementations. The new tools/validate.py runs generation, builds, both test
 suites, and collection comparison; offline exceptions require its explicit flag.

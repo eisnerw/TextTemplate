@@ -293,6 +293,21 @@ This demonstrates a custom method, a value function, and annotation scope. The
 matching C# command is in the generation section above. Both hosts write rendered
 text to stdout and diagnostics to stderr.
 
+## Debugging a render
+
+Use `{name.Log()}` to inspect a value or `{name.Log("Starting")}` to log a
+message. Both return the original value. The runner sends logs to stderr.
+Add `--report-missing` to see missing lookups, including optional fields.
+
+```csharp
+string text = GeneratedTemplates.Render("simpledata", data,
+    diagnostics: d => Console.Error.WriteLine(d),
+    reportMissing: true);
+```
+
+See [runtime diagnostics](DIAGNOSTICS.md) for event kinds, source locations
+and error handling.
+
 ## Predicate counting example
 
 `Count(predicate)` is exercised by a dedicated reference script, including list
@@ -335,7 +350,7 @@ expanded date inputs and date encoding, capture-name forms, computed include
 scope, and non-string replacement operands.
 
 See [COMPLETION.md](COMPLETION.md) for the current implementation checklist,
-remaining execution gaps, and the deferred diagnostics and resource-hosting
+remaining execution gaps, and the deferred tracing and resource-hosting
 decisions. This increment does not remove every runtime stub.
 
 ## Repository guide

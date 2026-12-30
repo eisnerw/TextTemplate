@@ -1,81 +1,63 @@
-# Proposed generated-runtime diagnostics
+# Generated runtime diagnostics
 
-This is a design proposal, not an implemented API. Log and @Debug still have
-runtime stubs. The generated runtime should expose a small callback contract;
-a host can adapt it to Microsoft.Extensions.Logging without making that package
-or any TextTemplate assembly a dependency of generated code.
-
-## Suggested contract
-
-Add an optional diagnostics sink to GeneratedTemplates.Render, after the existing
-parameters so current callers remain valid. Emit these types as support source:
+Both overloads of `GeneratedTemplates.Render` accept two optional parameters
+after `resolveData`. Pass an `Action<TemplateDiagnostic>` as `diagnostics` to
+observe events synchronously during one render, including child contexts.
+Set `reportMissing: true` to include missing lookups.
 
 ```csharp
-public enum TemplateDiagnosticKind { Error, Log, MissingValue, Decision, Context, Call, Value }
-public sealed record TemplateDiagnostic(
-    TemplateDiagnosticKind Kind,
-    int DetailLevel,
-    string Message,
-    string File,
-    int Line);
+string text = GeneratedTemplates.Render("simpledata", data,
+    diagnostics: d => Console.Error.WriteLine(d),
+    reportMissing: true);
 ```
 
-The sink is `Action<TemplateDiagnostic>?`. A host can route errors to LogError,
-explicit Log calls to LogInformation, and trace events to LogDebug/LogTrace.
-The legacy numeric detail level is not a logging severity: both explicit Log
-messages and errors use level zero in the interpreter. Preserve the event kind
-separately. No diagnostic may be appended to rendered text.
+The generated project has no logging dependency. The host can route each
+event by its `Kind` and access its `Message`, `File` and `Line` separately.
+The default string representation uses just the filename. Locations refer
+to maintained C# code. For exceptions without an explicit location the runtime
+looks for a template frame with debugging symbols. If none is available, the
+event uses `GeneratedTemplates` and line zero.
 
-Keep the existing reportError callback during migration. Specify that a new sink
-observes errors but does not by itself change the existing throw/continue policy;
-otherwise attaching a logger would unexpectedly change template execution.
-Sink failures should propagate as host failures rather than silently disappear.
+| Kind | When emitted |
+| --- | --- |
+| `Log` | A template evaluates an explicit `.Log()` or `.Log(argument)`. |
+| `Error` | A template reports an error or an exception escapes template execution. |
+| `MissingValue` | An evaluated lookup returns the missing sentinel and missing reporting is enabled. |
 
-## Legacy behavior to preserve and test
+Missing events include optional lookups in conditions and lookups later
+handled by `.IfMissing()`. Explicit null is distinct from missing. Repeated
+lookups may produce repeated events. Unselected branches produce no events.
 
-The reference is TextTemplateInterpreter.ts, callMethod(Log/@Debug),
-logForDebug, and its call sites.
+The existing `reportError` callback controls continuation for recoverable errors.
+The diagnostics callback observes these errors even when `reportError` is absent
+and the runtime throws. Fatal exceptions still propagate. Argument validation,
+input conversion and unknown template names occur before template execution.
+Exceptions from a diagnostics callback propagate to the host.
 
-- Log() observes its receiver and returns the receiver unchanged.
-- Log(argument) evaluates the argument in caller scope, observes that value,
-  and still returns the original receiver. Log has special argument evaluation;
-  do not route it through eager evaluation of every supplied argument.
-- Extra arguments report an error; characterize precisely which operands run.
-- Missing values, structured content, data, booleans, dates, and multiline values
-  have distinct log representations. Rendering a diagnostic must not advance the
-  live bullet/numbering state. Some legacy serialization is lossy or surprising;
-  freeze observed examples before choosing corresponding C# representations.
-- @Debug takes exactly one JavaScript parseInt-compatible argument. The source
-  checks NaN but does not restrict it to 0 through 7. Preserve that behavior unless
-  a deliberate language change is approved.
-- Its threshold is scoped and inherited like other annotations. A message at
-  level N is included unless the current threshold is less than N.
-- Legacy levels are 0 errors/explicit logs, 1 missing values, 2 decisions,
-  3 context changes, 4 named-template calls, 5 values, 6 methods, 7 unnamed calls.
-- External method overrides must retain priority and control argument evaluation.
+## Logging values
 
-## C# authoring and CLI behavior
+`{name.Log()}` observes the receiver. `{name.Log("Starting")}` observes the
+argument in caller scope. Both return the original receiver. With extra
+arguments, only the first argument runs, followed by an error instead of an
+outer log event. An extension registered as `Log` controls argument evaluation.
+Without a sink, explicit operands still run and formatting is skipped.
 
-Use CallerFilePath/CallerLineNumber to identify maintained C# call sites; do not
-reintroduce original template expressions as executable metadata. Do not reproduce
-ANTLR visitor class names or editor hover-position events.
+The C# messages use plain strings, formatted dates, compact JSON for data
+and an isolated preview for evaluated content. Missing values show their
+replacement or identify the missing key. Node's editor formatting and prefixes
+are omitted. Previewing a value in the debugger never emits events or advances
+the live numbering state. Log messages can contain application data.
 
-The CLI should write diagnostics to stderr. A structured diagnostic option can
-emit one JSON event per line there, leaving stdout as exact rendered output.
-Explicit Log calls should be visible without enabling detailed tracing. Trace
-threshold defaults to zero; expose a separate CLI option for the initial level.
+## Command line
 
-Debugger ToString/DebugView remains a separate, side-effect-free facility. Looking
-at a value in the debugger must never invoke the sink, evaluate Log arguments,
-resolve resources, or change rendering state. Ordinary template execution still
-must evaluate explicit Log operands even if no host sink is attached.
+The runner writes explicit log messages and errors to stderr. Add
+`--report-missing` for missing events. Only rendered text goes to stdout.
+An error produces a nonzero exit code. Logging and missing events alone leave
+the exit code unchanged.
 
-## Implementation sequence
+## Deferred tracing
 
-1. Capture Node report-json debugLog events and rendered output for Log arguments,
-   missing/data/date values, extra arguments, and inherited @Debug scopes.
-2. Add the generated callback contract and explicit Log behavior, including CLI
-   stderr output and tests that rendered stdout is unchanged.
-3. Add scoped @Debug and incrementally instrument the existing runtime operations.
-4. Test event order and level filtering independently from rendered-output A/B
-   parity. Document any intentional C# diagnostic wording differences.
+Scoped `@Debug` thresholds and editor traces remain deferred. The reference
+levels are errors and explicit logs (0), missing values (1), decisions (2),
+context changes (3), named calls (4), values (5), methods (6), and anonymous
+calls (7). The current missing lookup switch applies to the whole render.

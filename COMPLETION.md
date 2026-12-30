@@ -33,9 +33,9 @@ continue to report invalid-date errors.
 
 ## Implementation order
 
-1. Characterize annotation reads and calls on data, including scope and resets.
+1. Characterize annotation calls on data, including scope and resets.
 2. Check how Node handles extra data-method arguments and empty includes.
-3. Implement the diagnostics callback and run full validation.
+3. Run full validation.
 
 ## Execution coverage still to finish
 
@@ -85,7 +85,7 @@ because the attempted syntax failed in Node (see DESIGN.md).
 The following valid Node inputs still reach fallback paths in C#. The probes
 used `{"a":{"x":1},"b":[1]}`.
 
-- [ ] Support annotation reads outside annotation arguments. Node renders
+- Deferred for debugging review — annotation reads outside annotation arguments. Node renders
   `{@.bulletMode}` as `implicit` and `{@}` and `{@foo}` as empty text.
   Review editor-only source and token inspection separately.
 - [ ] Characterize annotations on data receivers. Node renders
@@ -95,13 +95,11 @@ used `{"a":{"x":1},"b":[1]}`.
   `{a.ToJson('x')}` as a pretty-printed object containing `x` with value 1.
   Check argument evaluation before extending the no-argument C# method.
 
-## Design work
+## Diagnostics
 
-- [ ] Log and @Debug: implement the proposed host-supplied callback in
-  [DIAGNOSTICS.md](DIAGNOSTICS.md). Keep
-  rendered output separate; specify levels, scope, deferred evaluation, and
-  diagnostic location using maintained C# sources. Debug inspection must remain
-  side-effect-free. Do not claim editor debug traces are already reproduced.
+- [x] Explicit `.Log()` and `.Log(argument)`, runtime error events and optional
+  missing lookup reporting. See [DIAGNOSTICS.md](DIAGNOSTICS.md).
+- Deferred pending demonstrated need — scoped `@Debug` and detailed tracing.
 
 ## Approved compatibility exceptions
 

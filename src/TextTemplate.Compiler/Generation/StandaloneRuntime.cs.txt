@@ -103,11 +103,26 @@ internal sealed class EvaluationContext
     }
     internal readonly TemplateExtensions Extensions;
     private readonly Action<string>? reportError;
+    private readonly TemplateDiagnostics? diagnostics;
+    internal void Log(object? value, string file, int line)
+    {
+        if (diagnostics is null) return;
+        string message = value switch
+        {
+            string text => text,
+            Multiline multiline => multiline.Text,
+            Missing missing => missing.Replacement ?? $"Missing value for {missing.Key}",
+            TemplateDate date => date.Render(),
+            _ => TemplateDebug.View(value)
+        };
+        diagnostics.Emit(TemplateDiagnosticKind.Log, message, file, line);
+    }
     private Func<ValueLookup, TemplateValue>? valueFunction;
     internal static EvaluationContext Empty() => new((JsonElement?)null, new Dictionary<string, Func<EvaluationContext, object?>>(), extensions: new TemplateExtensions());
     internal void ReportError(string message, string location)
     {
         if (reportError is null) throw new InvalidOperationException(location + ": " + message);
+        diagnostics?.Error(message, location);
         reportError(location + ": " + message);
     }
     internal EvaluationContext WithValueFunction(string location, params object?[] arguments)
@@ -166,6 +181,7 @@ internal sealed class EvaluationContext
         Shared = parent.Shared;
         Extensions = parent.Extensions;
         reportError = parent.reportError;
+        diagnostics = parent.diagnostics;
         valueFunction = parent.valueFunction;
         dataRoot = parent.dataRoot;
         resolveData = parent.resolveData;
@@ -202,10 +218,12 @@ internal sealed class EvaluationContext
     }
     internal static TemplateContent Text(StructuredText text) => new(text.ToFragments());
 
-    internal EvaluationContext(JsonElement? data, Dictionary<string, Func<EvaluationContext, object?>> shared, string? dataRoot = null, Dictionary<string, Func<EvaluationContext, EvaluationContext>>? imports = null, TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null)
+    internal EvaluationContext(JsonElement? data, Dictionary<string, Func<EvaluationContext, object?>> shared, string? dataRoot = null, Dictionary<string, Func<EvaluationContext, EvaluationContext>>? imports = null, TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null,
+        Action<TemplateDiagnostic>? diagnostics = null, bool reportMissing = false)
     {
         Extensions = (extensions ?? TemplateExtensionRegistration.Create()).Snapshot();
         this.reportError = reportError;
+        this.diagnostics = diagnostics is null ? null : new TemplateDiagnostics(diagnostics, reportMissing);
         Shared = shared;
         if (imports is not null) this.imports = new(imports, StringComparer.Ordinal);
         this.dataRoot = dataRoot;
@@ -272,8 +290,15 @@ internal sealed class EvaluationContext
         return data;
     }
     internal enum LookupKind { Ordinary, Context, Output, Comparison }
-    internal object? Lookup(string path, LookupKind kind = LookupKind.Ordinary)
-        => valueFunction is null ? LookupDefault(path, kind) : valueFunction(new ValueLookup(this, path, kind)).Raw;
+    internal object? Lookup(string path, LookupKind kind = LookupKind.Ordinary,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+    {
+        object? result = valueFunction is null ? LookupDefault(path, kind) : valueFunction(new ValueLookup(this, path, kind)).Raw;
+        if (result is Missing && diagnostics?.ReportMissing == true)
+            diagnostics.Emit(TemplateDiagnosticKind.MissingValue, $"Missing value for {path}", file, line);
+        return result;
+    }
     internal object? LookupDefault(string path, LookupKind kind = LookupKind.Ordinary)
     {
         bool forContext = kind == LookupKind.Context;
@@ -587,7 +612,18 @@ internal sealed class EvaluationContext
         bulletState.Current = null;
         return result;
     }
-    internal string? Render(Func<EvaluationContext, object?> template) => RenderValue(template(this));
+    internal string? Render(Func<EvaluationContext, object?> template)
+    {
+        try
+        {
+            return (string?)At(nameof(GeneratedTemplates), () => RenderValue(template(this)));
+        }
+        catch (Exception error) when (diagnostics is { Delivering: false })
+        {
+            diagnostics.Failure(error);
+            throw;
+        }
+    }
     private string? RenderValue(object? value)
     {
         var keys = new List<string>();

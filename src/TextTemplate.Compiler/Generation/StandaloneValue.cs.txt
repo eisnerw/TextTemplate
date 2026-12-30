@@ -39,6 +39,18 @@ public sealed class TemplateValue
             ? method(new ExtensionCall(context, EvaluationContext.Intermediate(value), arguments)).Raw
             : fallback(value));
     }
+    internal TemplateValue Log(Func<object?>[] arguments,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+        => Dispatch("Log", arguments, value =>
+        {
+            object? observed = arguments.Length == 0 ? value : Unwrap(arguments[0]());
+            if (arguments.Length > 1)
+                context.ReportError("ERROR: too many arguments for Log()", file + ":" + line);
+            else
+                context.Log(observed, file, line);
+            return value;
+        });
     // Short calls still allow an extension override. The built-in never evaluates their operands.
     internal TemplateValue Case(Func<object?>[] arguments,
         [System.Runtime.CompilerServices.CallerFilePath] string file = "",

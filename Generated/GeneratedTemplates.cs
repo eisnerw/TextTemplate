@@ -51,17 +51,20 @@ public static class GeneratedTemplates
         ["xformatPets"] = context => new XformatPets(context).Import(),
     };
     public static string Render(string name, object? data, string? dataRoot = null,
-        TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null)
+        TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null,
+        Action<TemplateDiagnostic>? diagnostics = null, bool reportMissing = false)
     {
         JsonElement? input = data is null ? null : EvaluationContext.FromHostData(data);
-        return Render(name, input, dataRoot, extensions, reportError, resolveData);
+        return Render(name, input, dataRoot, extensions, reportError, resolveData, diagnostics, reportMissing);
     }
 
     public static string Render(string name, JsonElement? data = null, string? dataRoot = null,
-        TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null)
+        TemplateExtensions? extensions = null, Action<string>? reportError = null, Func<string, object?>? resolveData = null,
+        Action<TemplateDiagnostic>? diagnostics = null, bool reportMissing = false)
     {
         if (!Templates.TryGetValue(name, out Func<EvaluationContext, object?>? template)) throw new ArgumentException("Unknown template: " + name);
-        return (string)EvaluationContext.At(nameof(GeneratedTemplates), () => new EvaluationContext(data, Shared, dataRoot, Imports, extensions, reportError, resolveData).Render(template) ?? "")!;
+        var context = new EvaluationContext(data, Shared, dataRoot, Imports, extensions, reportError, resolveData, diagnostics, reportMissing);
+        return context.Render(template) ?? "";
     }
 
 }

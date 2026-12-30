@@ -29,15 +29,21 @@ internal abstract class TemplateUnit<TUnit>(EvaluationContext context, Func<Eval
         }
         return Value(receiver()).Apply(value => method(new ExtensionCall(context, EvaluationContext.Intermediate(value), arguments)).Raw);
     }
-    protected TemplateValue Read(string path, bool forContext = false) => Value(context.Lookup(path,
-        forContext ? EvaluationContext.LookupKind.Context : EvaluationContext.LookupKind.Output));
+    protected TemplateValue Read(string path, bool forContext = false,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+        => Value(context.Lookup(path,
+            forContext ? EvaluationContext.LookupKind.Context : EvaluationContext.LookupKind.Output, file, line));
     protected TemplateValue Collect(Func<EvaluationContext, object?> body) => Value(context.Receiver(body));
     protected TemplateValue Collect(object? literal) => Collect(_ => literal);
     protected void RegisterEach(SubtemplateDefinitions definitions, string name, Func<TUnit, object?> body, Func<TUnit, EvaluationContext> import)
         => definitions.AddEach(name, create, body, import);
     protected TemplateContent WithScope(Action<SubtemplateDefinitions> register, Func<TUnit, TemplateContent> body)
         => WithDefinitions(register, child => body(create(child)));
-    protected TemplateValue Field(string path) => Value(context.Receiver(item => item.Lookup(path)));
+    protected TemplateValue Field(string path,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+        => Value(context.Receiver(item => item.Lookup(path, file: file, line: line)));
     protected TemplateValue Subtemplate(string name) => Value(context.Receiver(item => item.Named(name)));
     protected object? EvaluateSubtemplate(string name) => context.Each(item => item.Named(name));
     [System.Diagnostics.DebuggerStepThrough]
@@ -53,12 +59,21 @@ internal abstract class TemplateUnit<TUnit>(EvaluationContext context, Func<Eval
     protected object? Each(Func<EvaluationContext, object?> body) => context.Each(body);
     // Collect method input in each current item context before invoking the method.
     protected object? MethodInput(Func<EvaluationContext, object?> body) => context.Receiver(body);
-    protected object? MethodInput(string path) => MethodInput(itemContext => itemContext.Lookup(path));
+    protected object? MethodInput(string path,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+        => MethodInput(itemContext => itemContext.Lookup(path, file: file, line: line));
     protected object? SubtemplateInput(string name) => MethodInput(itemContext => itemContext.Named(name));
     // Apply legacy truth rules to a lookup without converting its value to text.
-    protected bool IsTruthy(string path) => context.TestCondition(Get(path));
-    protected object? Get(string path, bool forComparison = false) => context.Lookup(path,
-        forComparison ? EvaluationContext.LookupKind.Comparison : EvaluationContext.LookupKind.Ordinary);
+    protected bool IsTruthy(string path,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+        => context.TestCondition(Get(path, file: file, line: line));
+    protected object? Get(string path, bool forComparison = false,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+        => context.Lookup(path,
+            forComparison ? EvaluationContext.LookupKind.Comparison : EvaluationContext.LookupKind.Ordinary, file, line);
     protected object? Named(string name) => context.Named(name);
     protected static TemplateContent Line(EvaluationContext.StructuredText text) => EvaluationContext.Text(text);
     protected object? InContext(object? value, Func<EvaluationContext, object?> body, Func<object?>? fallback = null, Func<EvaluationContext, object?>? replay = null)
