@@ -59,7 +59,10 @@ continue to report invalid-date errors.
   the first argument, ignoring case. Dynamic `@DefaultIndent` uses JavaScript
   integer parsing, including hexadecimal prefixes, and accepts widths 1–25.
   See `tests/node-reference/annotation-cases.json` for scope and error cases.
-- [ ] Audit remaining annotation argument forms against the grammar.
+- [x] `@MissingValue` with a named subtemplate, `@.missingValue` or literal zero.
+  Both `@MissingValue` and `@Include` use the first argument but evaluate extra
+  arguments. An extra method call preserves the prior annotations while included
+  definitions remain visible.
 - [ ] Additional include-unit layouts and include chains that still emit stubs.
 - [ ] Too-short Case forms, non-object contexts, and remaining non-scalar
   composition paths. Separate valid legacy behavior from genuine input errors.

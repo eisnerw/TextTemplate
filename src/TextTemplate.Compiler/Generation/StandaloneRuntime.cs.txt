@@ -592,14 +592,9 @@ internal sealed class EvaluationContext
         child.MultilineStyle = styles.Length == 0 ? null : Array.AsReadOnly((string[])styles.Clone());
         return child;
     }
-    internal EvaluationContext WithMissingValue(Func<object?> evaluate)
-    {
-        int before = invocations.Value;
-        object? replacement = Intermediate(evaluate());
-        // As with Include, a nested invocation restores a copy of the annotations.
-        // The replacement then affects only the discarded original.
-        return before == invocations.Value ? WithMissingValue(replacement) : this;
-    }
+    internal object? MissingReplacement => missingText;
+    internal EvaluationContext WithComputedMissingValue(Func<object?[]> evaluate)
+        => ApplyComputedAnnotation(evaluate, args => WithMissingValue(args[0]));
     internal EvaluationContext WithMissingValue(object? replacement = null)
     {
         EvaluationContext child = new EvaluationContext(this, Current);
@@ -625,10 +620,12 @@ internal sealed class EvaluationContext
             return child.RenderValue(result);
         return result;
     }
-    internal EvaluationContext Include(Func<object?> name)
+    internal EvaluationContext Include(Func<object?> name, params Func<object?>[] extraArguments)
     {
         int before = invocations.Value;
         string? selected = Compose(name());
+        // Only the first argument selects the unit, but all arguments run in caller scope.
+        foreach (var argument in extraArguments) _ = Intermediate(argument());
         bool detachedAnnotations = before != invocations.Value;
         EvaluationContext included = Include(selected);
         if (!detachedAnnotations) return included;

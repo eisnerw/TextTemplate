@@ -275,26 +275,36 @@ public sealed class CSharpEmitter
         if (call.Value == "@Falsy" && (args.Count == 0 || args.Count == 1 && args[0].Kind == SyntaxKind.Regex))
             return (lambda ? context + " => " : "") + context + ".WithFalsy(" + (args.Count == 0 ? "null" : "new TemplateRegex(" + Quote(args[0].Value!) + ", " + "SourceLocation()" + ")") + ")";
         if (call.Value is "@DateTest" or "@DateFormat" or "@EncodeDataFor" or "@ValueFunction" or "@MultilineStyle" or "@BulletStyle"
-            or "@Falsy" or "@BulletMode" or "@DefaultIndent" && source is not null)
+            or "@Falsy" or "@BulletMode" or "@DefaultIndent" or "@MissingValue" or "@Include" && source is not null)
         {
             string AnnotationArgument(SyntaxNode arg) => arg.Kind switch
             {
                 SyntaxKind.String => Quote(DecodeString(arg.Value!)),
                 SyntaxKind.Number => "EvaluationContext.ParseInteger(" + Quote(arg.Value!) + ")",
                 SyntaxKind.Regex => "new TemplateRegex(" + Quote(arg.Value!) + ", " + "SourceLocation()" + ")",
+                SyntaxKind.Identifier when arg.Value == "@.missingValue" => context + ".MissingReplacement",
                 SyntaxKind.Identifier when arg.Value == "@.falsy" => context + ".FalsyPattern",
                 SyntaxKind.Identifier when arg.Value == "@.dateTest" => context + ".DatePattern",
                 SyntaxKind.Identifier when arg.Value == "@.bulletMode" => context + ".BulletMode",
                 SyntaxKind.Identifier => context + ".Lookup(" + Quote(arg.Value!) + ")",
                 _ => context + ".Each(ForItem(item => item." + Emit(arg, source) + "()))"
             };
+            string prefix = (lambda ? context + " => " : "") + context + ".";
+            if (call.Value == "@Include")
+            {
+                if (args.Count == 0) return null;
+                return prefix + "Include(" + string.Join(", ", args.Select(arg => "() => " + AnnotationArgument(arg))) + ")";
+            }
             string arguments = string.Join(", ", args.Select(AnnotationArgument));
+            if (call.Value == "@MissingValue" && (args.Count == 0 ||
+                args.Count == 1 && args[0].Kind is SyntaxKind.String or SyntaxKind.Identifier or SyntaxKind.Number))
+                return prefix + "WithMissingValue(" + arguments + ")";
             string method = call.Value switch
             {
                 "@EncodeDataFor" => "WithEncoding",
                 _ => "With" + call.Value[1..]
             };
-            if (call.Value is "@Falsy" or "@BulletMode" or "@DefaultIndent")
+            if (call.Value is "@Falsy" or "@BulletMode" or "@DefaultIndent" or "@MissingValue")
             {
                 method = "WithComputed" + call.Value[1..];
                 arguments = "() => [" + arguments + "]";
@@ -306,14 +316,7 @@ public sealed class CSharpEmitter
             }
             else
                 arguments = "SourceLocation()" + (args.Count == 0 ? "" : ", " + arguments);
-            return (lambda ? context + " => " : "") + context + "." + method + "(" + arguments + ")";
-        }
-        if (call.Value == "@Include" && args.Count == 1 && source is not null)
-        {
-            string argument = args[0].Kind == SyntaxKind.String ? Quote(DecodeString(args[0].Value!))
-                : args[0].Kind == SyntaxKind.Identifier ? context + ".Lookup(" + Quote(args[0].Value!) + ")"
-                : context + ".Each(ForItem(item => item." + Emit(args[0], source) + "()))";
-            return (lambda ? context + " => " : "") + context + ".Include(() => " + argument + ")";
+            return prefix + method + "(" + arguments + ")";
         }
         if (source is not null && call.Value is { } name && name.StartsWith('@') && !IntrinsicAnnotations.Contains(name))
         {
@@ -328,21 +331,6 @@ public sealed class CSharpEmitter
 
             return (lambda ? context + " => " : "") + context + ".ApplyAnnotation(" + Quote(name) +
                 ", [" + string.Join(", ", args.Select(DeferredArgument)) + "], SourceLocation())";
-        }
-        if (call.Value == "@MissingValue")
-        {
-            string? replacement = args switch
-            {
-                [] => "",
-                [{ Kind: SyntaxKind.String } literal] => Quote(DecodeString(literal.Value!)),
-                [{ Kind: SyntaxKind.Identifier } key] when !key.Value!.StartsWith('@') =>
-                    context + ".Lookup(" + Quote(key.Value!) + ")",
-                [{ Kind: SyntaxKind.Call or SyntaxKind.InlineTemplate } expression] when source is not null =>
-                    "() => " + context + ".Each(ForItem(item => item." + Emit(expression, source) + "()))",
-                _ => null
-            };
-            if (replacement is not null)
-                return (lambda ? context + " => " : "") + context + ".WithMissingValue(" + replacement + ")";
         }
         return null;
     }

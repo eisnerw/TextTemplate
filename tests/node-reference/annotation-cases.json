@@ -353,5 +353,55 @@
     },
     "expected": "1. names: \n   a. A\n   b. B",
     "exitCode": 1
+  },
+  {
+    "name": "missing-value-named",
+    "script": "{[{absent}].@MissingValue(#fallback)}\nSubtemplates:\n{#fallback:[hello {name}]}",
+    "data": {
+      "name": "Anna"
+    },
+    "expected": "hello Anna"
+  },
+  {
+    "name": "missing-value-inherited",
+    "script": "{[{[{absent}].@MissingValue(@.missingValue)}].@MissingValue('outer {key}')}",
+    "data": {},
+    "expected": "outer absent"
+  },
+  {
+    "name": "missing-value-zero",
+    "script": "{[a{absent}b].@MissingValue(0)}",
+    "data": {},
+    "expected": "a0b"
+  },
+  {
+    "name": "missing-value-extra",
+    "script": "{[{absent}].@MissingValue('first','second')}",
+    "data": {},
+    "expected": "first"
+  },
+  {
+    "name": "missing-value-extra-call",
+    "script": "{[{absent}].@MissingValue('old').@MissingValue('new','X'.ToLower())}",
+    "data": {},
+    "expected": "old"
+  },
+  {
+    "name": "include-extra",
+    "script": "{[{absent}].@Include('#leaf','extra')}",
+    "data": {},
+    "expected": "leaf",
+    "shared": {
+      "leaf": "[\nSubtemplates:\n{#hello:[world]}].@MissingValue('leaf')"
+    }
+  },
+  {
+    "name": "include-extra-call",
+    "script": "{[{absent}|{#hello}].@MissingValue('old').@Include('#leaf','X'.ToLower())}",
+    "data": {},
+    "expected": "old|world",
+    "shared": {
+      "leaf": "[\nSubtemplates:\n{#hello:[world]}].@MissingValue('leaf')"
+    }
   }
 ]
