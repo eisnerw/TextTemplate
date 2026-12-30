@@ -230,6 +230,22 @@ Synthetic value contexts serialize their underlying values. Parent links and
 runtime state are omitted. Explicit formatting still controls layout and bullets.
 The data-only `.ToJson()` method does not expose template source.
 
+## Comparing objects and arrays
+
+The generated C# uses structural equality for `=`, `==` and `!=`. For example,
+`{a=b=>[same],[different]}` compares the contents of the two fields.
+
+| `a` | `b` | Result |
+| --- | --- | --- |
+| `{"x":1,"y":2}` | `{"y":2,"x":1}` | same |
+| `[1,2]` | `[2,1]` | different |
+| `{"x":null}` | `{}` | different |
+| `[1]` | `["1"]` | different |
+
+Object keys are case-sensitive. Arrays must have the same length and element
+order. These rules apply recursively. Standalone scalar comparisons retain
+their existing coercion rules. Structural equality defines no sort order.
+
 ## Resolve data from a C# host
 
 Pass a synchronous `resolveData` callback to `GeneratedTemplates.Render` to

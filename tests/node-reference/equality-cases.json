@@ -1,0 +1,432 @@
+[
+  {
+    "name": "equality-different",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "name": "Alice"
+      },
+      "b": {
+        "name": "Bob"
+      }
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-reordered",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "id": 3,
+        "a": [
+          {
+            "b": true,
+            "x": null
+          }
+        ]
+      },
+      "b": {
+        "a": [
+          {
+            "x": null,
+            "b": true
+          }
+        ],
+        "id": 3.0
+      }
+    },
+    "expected": "yes",
+    "csharp": "yes"
+  },
+  {
+    "name": "equality-case",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "id": 1
+      },
+      "b": {
+        "ID": 1
+      }
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-null-key",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "a": null
+      },
+      "b": {}
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-type",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "n": 1
+      },
+      "b": {
+        "n": "1"
+      }
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-shape",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "_": "hello"
+      },
+      "b": [
+        "hello"
+      ]
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-nested",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "a": [
+          1,
+          [
+            2
+          ]
+        ]
+      },
+      "b": {
+        "a": [
+          1,
+          [
+            3
+          ]
+        ]
+      }
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-sequence",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        1,
+        2,
+        3
+      ],
+      "b": [
+        3,
+        2,
+        1
+      ]
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-repeated",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        1,
+        1
+      ],
+      "b": [
+        1
+      ]
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-nullable",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        false,
+        null,
+        1
+      ],
+      "b": [
+        false,
+        null,
+        1
+      ]
+    },
+    "expected": "yes",
+    "csharp": "yes"
+  },
+  {
+    "name": "equality-boolean",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        true
+      ],
+      "b": [
+        1
+      ]
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-empty",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": [],
+      "b": []
+    },
+    "expected": "yes",
+    "csharp": "yes"
+  },
+  {
+    "name": "equality-empty-object",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": {},
+      "b": []
+    },
+    "expected": "no",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-singleton",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        {
+          "a": 1
+        }
+      ],
+      "b": {
+        "a": 1
+      }
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-tag",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": {},
+      "b": "[object Object]"
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-scalar",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": "1",
+      "b": 1
+    },
+    "expected": "yes",
+    "csharp": "yes"
+  },
+  {
+    "name": "equality-large",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        9007199254740993
+      ],
+      "b": [
+        9007199254740992
+      ]
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-missing",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": []
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-equals",
+    "script": "{a==b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "v": 2
+      },
+      "b": {
+        "v": 3
+      }
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-unequal",
+    "script": "{a!=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        1
+      ],
+      "b": [
+        2
+      ]
+    },
+    "expected": "no",
+    "csharp": "yes"
+  },
+  {
+    "name": "equality-not-unequal",
+    "script": "{a!=b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "v": 2
+      },
+      "b": {
+        "v": 2
+      }
+    },
+    "expected": "no",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-computed",
+    "script": "{a.Index(2)=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        }
+      ],
+      "b": {
+        "n": 2
+      }
+    },
+    "expected": "yes",
+    "csharp": "yes"
+  },
+  {
+    "name": "equality-computed-different",
+    "script": "{a.Index(2)=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        }
+      ],
+      "b": {
+        "n": 1
+      }
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-predicate",
+    "script": "{rows.Count(a=b)}",
+    "data": {
+      "rows": [
+        {
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            1
+          ]
+        },
+        {
+          "a": {
+            "a": 1,
+            "b": 2
+          },
+          "b": {
+            "b": 2,
+            "a": 1
+          }
+        }
+      ]
+    },
+    "expected": "2",
+    "csharp": "1"
+  },
+  {
+    "name": "equality-context",
+    "script": "{a:[{_=^.b=>[yes],[no]}]}",
+    "data": {
+      "a": [
+        1,
+        2
+      ],
+      "b": [
+        1,
+        2
+      ]
+    },
+    "expected": "yes\nyes",
+    "csharp": "yes"
+  },
+  {
+    "name": "equality-paths",
+    "script": "{a.x=b.x=>[yes],[no]}",
+    "data": {
+      "a": {
+        "x": [
+          1
+        ]
+      },
+      "b": {
+        "x": 1
+      }
+    },
+    "expected": "no",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-array-numbers",
+    "script": "{a=b=>[yes],[no]}",
+    "data": {
+      "a": [
+        1.5
+      ],
+      "b": [
+        1.9
+      ]
+    },
+    "expected": "yes",
+    "csharp": "no"
+  },
+  {
+    "name": "equality-nested-missing",
+    "script": "{a!=b=>[yes],[no]}",
+    "data": {
+      "a": {
+        "k": null
+      },
+      "b": {}
+    },
+    "expected": "no",
+    "csharp": "yes"
+  }
+]

@@ -423,6 +423,7 @@ public sealed class GenerationTests
     }
 
     [Theory]
+    [InlineData("equality")]
     [InlineData("render-data")]
     [InlineData("context-values")]
     [InlineData("computed-include-annotation-gap")]
@@ -515,7 +516,7 @@ public sealed class GenerationTests
                     Assert.Contains("Too few arguments for the Case method", reference.Error);
                     Assert.Contains("Too few arguments for the Case method", actual.Error);
                 }
-                // Approved rendering differences retain independent expectations for both runtimes.
+                // Approved language differences retain independent expectations for both runtimes.
                 if (item.TryGetProperty("csharp", out var contextOutput))
                 {
                     int contextExit = item.TryGetProperty("csharpExitCode", out var exit) ? exit.GetInt32() : expectedExit;

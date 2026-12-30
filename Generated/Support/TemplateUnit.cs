@@ -52,7 +52,8 @@ internal abstract class TemplateUnit<TUnit>(EvaluationContext context, Func<Eval
     protected object? SubtemplateInput(string name) => MethodInput(itemContext => itemContext.Named(name));
     // Apply legacy truth rules to a lookup without converting its value to text.
     protected bool IsTruthy(string path) => context.TestCondition(Get(path));
-    protected object? Get(string path) => context.Lookup(path);
+    protected object? Get(string path, bool forEquality = false) => context.Lookup(path,
+        forEquality ? EvaluationContext.LookupKind.Equality : EvaluationContext.LookupKind.Ordinary);
     protected object? Named(string name) => context.Named(name);
     protected static TemplateContent Line(EvaluationContext.StructuredText text) => EvaluationContext.Text(text);
     protected object? InContext(object? value, Func<EvaluationContext, object?> body, Func<object?>? fallback = null, Func<EvaluationContext, object?>? replay = null)

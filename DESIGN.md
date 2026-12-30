@@ -6,7 +6,7 @@ TextTemplate is an existing template language whose scripts must continue to wor
 
 The initial goal is **compatibility, not language redesign**. Future changes to grammar and semantics may be considered after a dependable A/B test suite exists.
 
-The [approved compatibility exceptions](COMPLETION.md#approved-compatibility-exceptions) cover transitive include visibility, C# value contexts and default data rendering.
+The [approved compatibility exceptions](COMPLETION.md#approved-compatibility-exceptions) cover transitive include visibility, C# value contexts, default data rendering and structural equality.
 
 ### C# value contexts
 
@@ -46,6 +46,16 @@ The no-argument `.ToJson()` on a data value serializes the value itself. Node
 sometimes returns a dictionary keyed by the original expression. C# keeps
 expressions in comments only. Calls on inline or named templates that would
 expose original template source remain outside this implementation.
+
+### Structural equality
+
+For `=`, `==` and `!=`, field lookups retain JSON arrays and objects intact.
+This preserves empty and singleton arrays and the native types of nested values.
+Computed data uses the same data-only projection as `.ToJson()`, excluding
+parent links and runtime state. `JsonElement.DeepEquals` compares the values
+recursively, ignoring object key order and preserving array order. A structured
+value differs from a scalar, null or a missing field. Existing scalar comparisons
+and ordering operators are unchanged.
 
 ## 2. Existing source material
 

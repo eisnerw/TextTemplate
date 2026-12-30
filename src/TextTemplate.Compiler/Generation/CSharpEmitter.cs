@@ -221,7 +221,8 @@ public sealed class CSharpEmitter
             protected object? SubtemplateInput(string name) => MethodInput(itemContext => itemContext.Named(name));
             // Apply legacy truth rules to a lookup without converting its value to text.
             protected bool IsTruthy(string path) => context.TestCondition(Get(path));
-            protected object? Get(string path) => context.Lookup(path);
+            protected object? Get(string path, bool forEquality = false) => context.Lookup(path,
+                forEquality ? EvaluationContext.LookupKind.Equality : EvaluationContext.LookupKind.Ordinary);
             protected object? Named(string name) => context.Named(name);
             protected static TemplateContent Line(EvaluationContext.StructuredText text) => EvaluationContext.Text(text);
             protected object? InContext(object? value, Func<EvaluationContext, object?> body, Func<object?>? fallback = null, Func<EvaluationContext, object?>? replay = null)
@@ -762,7 +763,10 @@ public sealed class CSharpEmitter
             case SyntaxKind.Logical:
                 expression = "(" + Predicate(node.Children[0]) + (node.Value == "&" ? " && " : " || ") + Predicate(node.Children[1]) + ")"; break;
             case SyntaxKind.Relational:
-                expression = "EvaluationContext.Compare(" + Call(node.Children[0]) + ", " + Quote(node.Value!) + ", " + Call(node.Children[1]) + ")"; break;
+                string Operand(SyntaxNode operand) => node.Value is "=" or "==" or "!=" &&
+                    operand.Kind == SyntaxKind.Identifier && !operand.Value!.StartsWith('@')
+                    ? "Get(" + Quote(operand.Value) + ", forEquality: true)" : Call(operand);
+                expression = "EvaluationContext.Compare(" + Operand(node.Children[0]) + ", " + Quote(node.Value!) + ", " + Operand(node.Children[1]) + ")"; break;
             case SyntaxKind.Arrow: case SyntaxKind.ThinArrow:
                 string choose = Unique("choose" + NamePart(Hint(node), upper: true), current.Names);
                 string condition = Predicate(node.Children[0]);

@@ -75,7 +75,8 @@ continue to report invalid-date errors.
 - [x] Scalar, null, empty and mixed-array contexts with explicit `_` iteration.
 - [x] Implicit JSON for objects and structured collections, comma-separated
   scalar arrays and explicit `.ToJson()` for data values.
-- [ ] Characterize and implement remaining non-scalar comparisons.
+- [x] Structural equality and inequality for objects and collections.
+- [ ] Determine how to handle ordering operators on structured values.
 - [ ] Audit generic emitter fallbacks against the frozen grammar and documented
   methods. Unknown unregistered extension methods should remain explicit errors.
 
@@ -90,6 +91,10 @@ continue to report invalid-date errors.
   the rule that original source belongs only in generated comments.
 
 ## Approved compatibility exceptions
+
+[Structural equality](DESIGN.md#structural-equality) compares objects by key
+and value, and arrays by position. Node can coerce different records to the
+same string. `equality-cases.json` records the separate expected results.
 
 [Default data rendering](DESIGN.md#default-data-rendering) preserves object and
 array structure where Node produced blank lines or empty text. Nonempty arrays

@@ -280,7 +280,7 @@ internal sealed class EvaluationContext
         else if (value.ValueKind == JsonValueKind.Null) throw new InvalidOperationException("Null list data is not a legacy data context.");
         return data;
     }
-    internal enum LookupKind { Ordinary, Context, Output }
+    internal enum LookupKind { Ordinary, Context, Output, Equality }
     internal object? Lookup(string path, LookupKind kind = LookupKind.Ordinary)
         => valueFunction is null ? LookupDefault(path, kind) : valueFunction(new ValueLookup(this, path, kind)).Raw;
     internal object? LookupDefault(string path, LookupKind kind = LookupKind.Ordinary)
@@ -293,6 +293,11 @@ internal sealed class EvaluationContext
             object? value;
             if (data.Values.TryGetValue(head, out object? found))
             {
+                // Compare stored JSON directly before legacy lookup drops empty
+                // arrays, collapses singleton arrays or coerces their elements.
+                if (kind == LookupKind.Equality && dot < 0 &&
+                    found is JsonElement { ValueKind: JsonValueKind.Array or JsonValueKind.Object })
+                    return found;
                 if (found is JsonElement { ValueKind: JsonValueKind.Array } array)
                 {
                     // Rendering must retain empty and singleton arrays independently of
@@ -1003,9 +1008,23 @@ internal sealed class EvaluationContext
         return value switch { null or Missing => false, string text => text.Length > 0,
             bool flag => flag, double number => number != 0 && !double.IsNaN(number), _ => true };
     }
+    private static bool IsStructured(object? value) => value is Data or Arguments
+        or JsonElement { ValueKind: JsonValueKind.Array or JsonValueKind.Object };
+
+    // Computed records and collections use the same data-only projection as ToJson.
+    // DeepEquals compares JSON values, never the ordering of serialized object keys.
+    private static JsonElement ComparisonData(object? value) => value is JsonElement json
+        ? json : JsonElement.Parse(TemplateJson.Serialize(value));
+
     internal static bool Compare(object? left, string operation, object? right)
     {
         left = Intermediate(left); right = Intermediate(right);
+        if (operation is "=" or "==" or "!=" && (IsStructured(left) || IsStructured(right)))
+        {
+            bool equal = IsStructured(left) && IsStructured(right) &&
+                JsonElement.DeepEquals(ComparisonData(left), ComparisonData(right));
+            return operation == "!=" ? !equal : equal;
+        }
         bool lm = left is null or Missing, rm = right is null or Missing;
         // Preserve the legacy missing-value comparison behavior, including its unusual cases.
         if (lm) return rm || operation == "!=";
@@ -1027,7 +1046,7 @@ internal sealed class EvaluationContext
         string text => text, TemplateDate date => date.Render(), bool flag => flag ? "true" : "false",
         double number => NumberText(number),
         JsonElement { ValueKind: JsonValueKind.Number } number => number.GetRawText(),
-        _ => throw new NotImplementedException("Non-scalar composition requires list/data formatting, which is not implemented yet.")
+        _ => throw new NotImplementedException("This value has no scalar representation for the requested operation.")
     };
     private static string NumberText(double number)
     {
