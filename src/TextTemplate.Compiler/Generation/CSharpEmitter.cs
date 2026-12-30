@@ -335,12 +335,14 @@ public sealed class CSharpEmitter
         return null;
     }
 
-    private static SyntaxNode WithoutAnnotations(SyntaxNode expression)
+    private static SyntaxNode WithoutAnnotations(SyntaxNode expression, SyntaxNode? content = null)
     {
-        if (expression.Kind != SyntaxKind.Call) return expression;
-        var receiver = WithoutAnnotations(expression.Children[0]);
-        return expression.Value!.StartsWith('@') ? receiver
-            : expression with { Children = new[] { receiver }.Concat(expression.Children.Skip(1)).ToArray() };
+        if (expression.Kind != SyntaxKind.Call) return content ?? expression;
+        var receiver = WithoutAnnotations(expression.Children[0], content);
+        if (expression.Value!.StartsWith('@')) return receiver;
+        // Reuse the ordinary template method when the include needs no rewriting.
+        if (ReferenceEquals(receiver, expression.Children[0])) return expression;
+        return expression with { Children = new[] { receiver }.Concat(expression.Children.Skip(1)).ToArray() };
     }
 
     private void EmitImport(ParsedSource source, SyntaxNode? original = null, string importName = "Import")
@@ -350,8 +352,9 @@ public sealed class CSharpEmitter
         // recognize its exposed leading Subtemplates: section here, not in the parser.
         original ??= source.Tree.Children[0];
         var calls = CallChain(original, out var receiver);
-        var annotations = receiver.Kind == SyntaxKind.InlineTemplate && calls.All(call => call.Value!.StartsWith('@'))
-            ? calls.Select(call => Annotation(call, "included", false, source)).ToArray()
+        var annotations = receiver.Kind == SyntaxKind.InlineTemplate
+            ? calls.Where(call => call.Value!.StartsWith('@'))
+                .Select(call => Annotation(call, "included", false, source)).ToArray()
             : null;
         if (annotations is null || annotations.Any(annotation => annotation is null))
         {
@@ -380,9 +383,9 @@ public sealed class CSharpEmitter
             "defineIncludedSubtemplates");
         // Definitions are exported, and annotations configure the caller before its receiver runs.
         var content = definitionsToExport.Count == 0 ? receiver : receiver with { Children = children.Where(child => child.Kind != SyntaxKind.SubtemplateSection).ToArray() };
-        // Include output is discarded. Literal-only content needs no generated method;
-        // expressions still execute, including any deferred feature failures.
-        string? render = content.Children.All(IsLiteral) ? null : Emit(content, source);
+        // Discard the result, but execute ordinary methods even on literal content.
+        var body = WithoutAnnotations(original, content);
+        string? render = body.Kind == SyntaxKind.InlineTemplate && body.Children.All(IsLiteral) ? null : Emit(body, source);
         var import = new StringBuilder("    internal EvaluationContext " + importName + "()\n    {\n        EvaluationContext included = " + (registration is null ? "Context" : "DefineSubtemplates(" + registration + ")") + ";\n");
         foreach (string? annotation in annotations)
             import.Append("        included = ").Append(annotation).Append(";\n");

@@ -682,6 +682,8 @@ public sealed class GenerationTests
             Assert.True(generated.Success, string.Join("\n", generated.Diagnostics));
             Assert.Contains("Includes/DoInclude.cs", generated.Files.Keys);
             Assert.Contains("Includes/Common.cs", generated.Files.Keys);
+            Assert.DoesNotContain("This include unit requires unsupported execution features",
+                generated.Files["Registration/Tests.cs"]);
             string simpledata = generated.Files["Templates/Simpledata.cs"];
             Assert.Contains("Subtemplate(\"xformatPet\")", simpledata);
             Assert.Contains(".Call(\"anded\")", simpledata);

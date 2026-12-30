@@ -89,5 +89,63 @@
     "script": "Shows use of bullet styles as well as modular subtemplates, automatic bulleting,`\nand indenting only for multiple values.  You can see different bullet styles `\nby changing the parameter to #showStyles from 1 through 5\n\n{''.#showStyles(5)}\n\n \nSubtemplates:\n{#styleNumber:[1]}\n{#showStyles:[People:{#data:[\n   {.}{^.^.$1 = 2->[.0]} {[{ \n      lastName}{ \n      firstName.#Prepend(', ')}{    \n      middleName.#Prepend(' ')\n   }].ToUpper().#Quoted()} \n      {.} Lastname: {lastName.IfMissing('No Last Name')}   \n      {.} FirstName: {firstName}  \n      {.} Pets {pets=>[({pets.Count()}):  \n         {.} Domesticated{#dpetcnt > 1->[ ({#dpetcnt})]}: {pets.#Domesticated():[{#formatPet}]}  \n         {.} Non-domesticated{#ndpetcnt > 1->[({#ndpetcnt})]}: {pets.#NonDomesticated():[{#formatPet}]}\n   ],[no pets]\n   } //\n].@MissingValue('No Information Provided')}].@Include([{'#style'}{$1}])}\n{#formatPet:[  \n   a {type.Case('zebra',[{[{name}y].ToLower()}],'dog','friskie','cat','fishy','nice')}  `   \n   {type} named {name} \n]}\n{#Domesticated: [{$0}]}\n{#NonDomesticated: [{$0}]} \n{#IsDomesticated:[{$0.Matches('dog','cat')}]}  \n{#Prepend:[{$0->[{$1}{$0}]}]}\n{#Surround:[{$0->[{$1}{$0}{$1}]}]}\n{#Quoted:[{$0->[{$0.#Surround('\"')}]}]}\n{#dpetcnt:[{pets.#Domesticated().Count()}]}\n{#ndpetcnt:[{pets.#NonDomesticated().Count()}]}\n{#style1:[].@BulletStyle('I.','(a)','\u2022','i.')}\n{#style2:[].@BulletStyle('1','1.1','1.1.1','1(a)')}\n{#style3:[].@BulletStyle('-')}\n{#style4:[].@BulletStyle('')}\n{#style5:[].@BulletStyle(' I', '\u2022', 'A.', '(1)')}\n{#data:[/data/people]}",
     "data": {},
     "expected": "Shows use of bullet styles as well as modular subtemplates, automatic bulleting, and indenting only for multiple values.  You can see different bullet styles by changing the parameter to #showStyles from 1 through 5\n\nPeople:\n    I \"JOHNSON, DORIS\" \n      \u2022 Lastname: Johnson   \n      \u2022 FirstName: Doris  \n      \u2022 Pets (3):  \n         A. Domesticated (3): \n            (1) a friskie dog named Buddy\n            (2) a nice lion named Ralph\n            (3) a nice tiger named Stripes  \n         B. Non-domesticated(3): \n            (1) a friskie dog named Buddy\n            (2) a nice lion named Ralph\n            (3) a nice tiger named Stripes\n   II \"SMITH, JOHN\" \n      \u2022 Lastname: Smith   \n      \u2022 FirstName: John  \n      \u2022 Pets (3):  \n         A. Domesticated (3): \n            (1) a friskie dog named Toto\n            (2) a fishy cat named Dolly\n            (3) a stripesy zebra named Stripes  \n         B. Non-domesticated(3): \n            (1) a friskie dog named Toto\n            (2) a fishy cat named Dolly\n            (3) a stripesy zebra named Stripes"
+  },
+  {
+    "name": "include-method-local",
+    "script": "{[ok].@Include('#packlocal')}\nSubtemplates:\n{#packlocal:[hello].Compose()}",
+    "data": {},
+    "expected": "ok"
+  },
+  {
+    "name": "include-method-mixed",
+    "script": "{[{absent}].@Include('#packmixed')}",
+    "data": {},
+    "expected": "last",
+    "shared": {
+      "packmixed": "[hello].@MissingValue('first').ToUpper().@MissingValue('last').Trim()"
+    }
+  },
+  {
+    "name": "include-method-export",
+    "script": "{[{#message}].@Include('#packexport')}",
+    "data": {},
+    "expected": "hello world",
+    "shared": {
+      "packexport": "[ignored\nSubtemplates:\n{#message:[hello {absent}]}].@MissingValue('world').ToUpper().Trim()"
+    }
+  },
+  {
+    "name": "include-method-error",
+    "script": "{[ok].@Include('#packerror')}",
+    "data": {},
+    "expected": "ok",
+    "shared": {
+      "packerror": "[hello].ToUpper().Trim('bad')"
+    },
+    "exitCode": 1
+  },
+  {
+    "name": "include-method-compose",
+    "script": "{[{absent}].@Include('#packcompose')}",
+    "data": {},
+    "expected": "after",
+    "shared": {
+      "packcompose": "[].@MissingValue('after').Compose()"
+    }
+  },
+  {
+    "name": "include-method-shared",
+    "script": "{[{absent}].@Include('#packshared')}",
+    "data": {},
+    "expected": "new",
+    "shared": {
+      "packshared": "[hello].@MissingValue('new').ToUpper()"
+    }
+  },
+  {
+    "name": "include-method-named",
+    "script": "{[ok].@Include('#packnamed')}\nSubtemplates:\n{#packnamed:[hello].#decorate('x')}\n{#decorate:[{$0}{$1}]}",
+    "data": {},
+    "expected": "ok"
   }
 ]

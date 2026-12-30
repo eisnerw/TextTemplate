@@ -64,12 +64,16 @@ internal sealed partial class Tests
 
     internal EvaluationContext includeTest4Result()
     {
-        throw new NotImplementedException(SourceLocation() + ": This include unit requires unsupported execution features.");
+        EvaluationContext included = Context;
+        _ = new Tests(included).test4Result();
+        return included;
     }
 
     internal EvaluationContext includeTest5()
     {
-        throw new NotImplementedException(SourceLocation() + ": This include unit requires unsupported execution features.");
+        EvaluationContext included = Context;
+        _ = new Tests(included).test5();
+        return included;
     }
 
     internal EvaluationContext includeTest5Result()
@@ -80,7 +84,9 @@ internal sealed partial class Tests
 
     internal EvaluationContext includeTest6()
     {
-        throw new NotImplementedException(SourceLocation() + ": This include unit requires unsupported execution features.");
+        EvaluationContext included = Context;
+        _ = new Tests(included).test6();
+        return included;
     }
 
     internal EvaluationContext includeTest6Result()

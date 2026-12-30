@@ -32,7 +32,9 @@ internal sealed partial class Web
 
     internal EvaluationContext includeClick()
     {
-        throw new NotImplementedException(SourceLocation() + ": This include unit requires unsupported execution features.");
+        EvaluationContext included = Context;
+        _ = new Web(included).Click();
+        return included;
     }
 
     internal EvaluationContext includeStyleCases()

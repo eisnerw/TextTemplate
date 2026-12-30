@@ -63,7 +63,11 @@ continue to report invalid-date errors.
   Both `@MissingValue` and `@Include` use the first argument but evaluate extra
   arguments. An extra method call preserves the prior annotations while included
   definitions remain visible.
-- [ ] Additional include-unit layouts and include chains that still emit stubs.
+- [x] Ordinary method chains on local and shared include units. Apply annotations
+  in order, export direct definitions and execute methods even when the result
+  is discarded. See `tests/node-reference/dynamic-include-cases.json`.
+- [ ] Nested include visibility. A definition exported by an inner include
+  currently reaches the outermost caller in C# where Node reports it missing.
 - [ ] Too-short Case forms, non-object contexts, and remaining non-scalar
   composition paths. Separate valid legacy behavior from genuine input errors.
 - [ ] Audit generic emitter fallbacks against the frozen grammar and documented
