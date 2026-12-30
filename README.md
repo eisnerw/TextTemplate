@@ -228,7 +228,8 @@ A present null passed to `.ToJson()` becomes the text `null`.
 JSON includes the data fields in order, including any real `_` property.
 Synthetic value contexts serialize their underlying values. Parent links and
 runtime state are omitted. Explicit formatting still controls layout and bullets.
-The data-only `.ToJson()` method does not expose template source.
+Calling `.ToJson()` on an inline or named template raises a runtime error
+because the generated program keeps template source only in comments.
 
 ## Comparing objects and arrays
 
@@ -244,7 +245,9 @@ The generated C# uses structural equality for `=`, `==` and `!=`. For example,
 
 Object keys are case-sensitive. Arrays must have the same length and element
 order. These rules apply recursively. Standalone scalar comparisons retain
-their existing coercion rules. Structural equality defines no sort order.
+their existing coercion rules. The operators
+`<`, `>`, `<=` and `>=` raise a runtime error if either operand is an object
+or array, including empty and singleton arrays. Compare scalar fields instead.
 
 ## Resolve data from a C# host
 
@@ -332,7 +335,7 @@ expanded date inputs and date encoding, capture-name forms, computed include
 scope, and non-string replacement operands.
 
 See [COMPLETION.md](COMPLETION.md) for the current implementation checklist,
-remaining execution gaps, and the deferred diagnostics, ToJson, and resource-hosting
+remaining execution gaps, and the deferred diagnostics and resource-hosting
 decisions. This increment does not remove every runtime stub.
 
 ## Repository guide

@@ -115,7 +115,7 @@ internal sealed partial class Bullets(EvaluationContext context) : TemplateUnit<
         // Source: "templates/bullets.template":11:8
         TemplateValue chooseChoice()
         {
-            if (EvaluationContext.Compare(Get("^.^.$1", forEquality: true), "=", EvaluationContext.ParseInteger("2")))
+            if (EvaluationContext.Compare(Get("^.^.$1", forComparison: true), "=", EvaluationContext.ParseInteger("2")))
             {
                 return Value(Each(itemContext => Line($".0")));
             }

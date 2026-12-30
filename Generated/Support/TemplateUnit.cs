@@ -18,10 +18,15 @@ internal abstract class TemplateUnit<TUnit>(EvaluationContext context, Func<Eval
     private static object? Unwrap(object? value) => value is TemplateValue typed ? typed.Raw : value;
     protected TemplateValue External(string name, Func<object?> receiver, Func<object?>[] arguments,
         [System.Runtime.CompilerServices.CallerFilePath] string file = "",
-        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0,
+        bool templateSource = false)
     {
         if (!context.Extensions.TryMethod(name, out var method))
+        {
+            if (templateSource)
+                throw new NotSupportedException(file + ":" + line + ": ToJson cannot expose template source. Apply ToJson() to data.");
             throw new NotImplementedException(file + ":" + line + ": Execution is not implemented yet: Call " + name);
+        }
         return Value(receiver()).Apply(value => method(new ExtensionCall(context, EvaluationContext.Intermediate(value), arguments)).Raw);
     }
     protected TemplateValue Read(string path, bool forContext = false) => Value(context.Lookup(path,
@@ -52,8 +57,8 @@ internal abstract class TemplateUnit<TUnit>(EvaluationContext context, Func<Eval
     protected object? SubtemplateInput(string name) => MethodInput(itemContext => itemContext.Named(name));
     // Apply legacy truth rules to a lookup without converting its value to text.
     protected bool IsTruthy(string path) => context.TestCondition(Get(path));
-    protected object? Get(string path, bool forEquality = false) => context.Lookup(path,
-        forEquality ? EvaluationContext.LookupKind.Equality : EvaluationContext.LookupKind.Ordinary);
+    protected object? Get(string path, bool forComparison = false) => context.Lookup(path,
+        forComparison ? EvaluationContext.LookupKind.Comparison : EvaluationContext.LookupKind.Ordinary);
     protected object? Named(string name) => context.Named(name);
     protected static TemplateContent Line(EvaluationContext.StructuredText text) => EvaluationContext.Text(text);
     protected object? InContext(object? value, Func<EvaluationContext, object?> body, Func<object?>? fallback = null, Func<EvaluationContext, object?>? replay = null)

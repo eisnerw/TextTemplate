@@ -1,0 +1,109 @@
+[
+  {
+    "name": "object-less",
+    "script": "{a<b}",
+    "data": {
+      "a": {
+        "x": 1
+      },
+      "b": [
+        1
+      ]
+    },
+    "expected": "false",
+    "csharp": "",
+    "csharpExitCode": 1,
+    "csharpError": "Cannot order objects or arrays with <."
+  },
+  {
+    "name": "array-greater",
+    "script": "{b>a}",
+    "data": {
+      "a": {
+        "x": 1
+      },
+      "b": [
+        1
+      ]
+    },
+    "expected": "false",
+    "csharp": "",
+    "csharpExitCode": 1,
+    "csharpError": "Cannot order objects or arrays with >."
+  },
+  {
+    "name": "empty-less-equal",
+    "script": "{a<=1}",
+    "data": {
+      "a": [],
+      "b": [
+        1
+      ]
+    },
+    "expected": "false",
+    "csharp": "",
+    "csharpExitCode": 1,
+    "csharpError": "Cannot order objects or arrays with <=."
+  },
+  {
+    "name": "singleton-greater-equal",
+    "script": "{1>=b}",
+    "data": {
+      "a": {
+        "x": 1
+      },
+      "b": [
+        1
+      ]
+    },
+    "expected": "false",
+    "csharp": "",
+    "csharpExitCode": 1,
+    "csharpError": "Cannot order objects or arrays with >=."
+  },
+  {
+    "name": "inline-json",
+    "script": "{[hello].ToJson()}",
+    "data": {
+      "a": {
+        "x": 1
+      },
+      "b": [
+        1
+      ]
+    },
+    "expected": "{\"template\":\"hello\"}",
+    "csharp": "",
+    "csharpExitCode": 1,
+    "csharpError": "ToJson cannot expose template source"
+  },
+  {
+    "name": "named-json",
+    "script": "{#show.ToJson()}\nSubtemplates:\n{#show:[hello]}",
+    "data": {
+      "a": {
+        "x": 1
+      },
+      "b": [
+        1
+      ]
+    },
+    "expected": "{\"#show\":\"[hello]\"}",
+    "csharp": "",
+    "csharpExitCode": 1,
+    "csharpError": "ToJson cannot expose template source"
+  },
+  {
+    "name": "lazy-order",
+    "script": "{absent=>[{a<b}],[safe]}",
+    "data": {
+      "a": {
+        "x": 1
+      },
+      "b": [
+        1
+      ]
+    },
+    "expected": "safe"
+  }
+]

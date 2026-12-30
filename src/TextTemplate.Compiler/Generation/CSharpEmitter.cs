@@ -187,10 +187,15 @@ public sealed class CSharpEmitter
             private static object? Unwrap(object? value) => value is TemplateValue typed ? typed.Raw : value;
             protected TemplateValue External(string name, Func<object?> receiver, Func<object?>[] arguments,
                 [System.Runtime.CompilerServices.CallerFilePath] string file = "",
-                [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+                [System.Runtime.CompilerServices.CallerLineNumber] int line = 0,
+                bool templateSource = false)
             {
                 if (!context.Extensions.TryMethod(name, out var method))
+                {
+                    if (templateSource)
+                        throw new NotSupportedException(file + ":" + line + ": ToJson cannot expose template source. Apply ToJson() to data.");
                     throw new NotImplementedException(file + ":" + line + ": Execution is not implemented yet: Call " + name);
+                }
                 return Value(receiver()).Apply(value => method(new ExtensionCall(context, EvaluationContext.Intermediate(value), arguments)).Raw);
             }
             protected TemplateValue Read(string path, bool forContext = false) => Value(context.Lookup(path,
@@ -221,8 +226,8 @@ public sealed class CSharpEmitter
             protected object? SubtemplateInput(string name) => MethodInput(itemContext => itemContext.Named(name));
             // Apply legacy truth rules to a lookup without converting its value to text.
             protected bool IsTruthy(string path) => context.TestCondition(Get(path));
-            protected object? Get(string path, bool forEquality = false) => context.Lookup(path,
-                forEquality ? EvaluationContext.LookupKind.Equality : EvaluationContext.LookupKind.Ordinary);
+            protected object? Get(string path, bool forComparison = false) => context.Lookup(path,
+                forComparison ? EvaluationContext.LookupKind.Comparison : EvaluationContext.LookupKind.Ordinary);
             protected object? Named(string name) => context.Named(name);
             protected static TemplateContent Line(EvaluationContext.StructuredText text) => EvaluationContext.Text(text);
             protected object? InContext(object? value, Func<EvaluationContext, object?> body, Func<object?>? fallback = null, Func<EvaluationContext, object?>? replay = null)
@@ -763,9 +768,9 @@ public sealed class CSharpEmitter
             case SyntaxKind.Logical:
                 expression = "(" + Predicate(node.Children[0]) + (node.Value == "&" ? " && " : " || ") + Predicate(node.Children[1]) + ")"; break;
             case SyntaxKind.Relational:
-                string Operand(SyntaxNode operand) => node.Value is "=" or "==" or "!=" &&
+                string Operand(SyntaxNode operand) =>
                     operand.Kind == SyntaxKind.Identifier && !operand.Value!.StartsWith('@')
-                    ? "Get(" + Quote(operand.Value) + ", forEquality: true)" : Call(operand);
+                    ? "Get(" + Quote(operand.Value) + ", forComparison: true)" : Call(operand);
                 expression = "EvaluationContext.Compare(" + Operand(node.Children[0]) + ", " + Quote(node.Value!) + ", " + Operand(node.Children[1]) + ")"; break;
             case SyntaxKind.Arrow: case SyntaxKind.ThinArrow:
                 string choose = Unique("choose" + NamePart(Hint(node), upper: true), current.Names);
@@ -904,7 +909,9 @@ public sealed class CSharpEmitter
                     string input = node.Children[0].Kind == SyntaxKind.Call || receiver.Value?.StartsWith('^') == true
                         ? Call(node.Children[0]) : Collected(node.Children[0]);
                     string arguments = string.Join(", ", node.Children.Skip(1).SelectMany(child => child.Children).Select(arg => "() => " + Call(arg)));
-                    expression = "External(" + Quote(node.Value!) + ", () => " + input + ", [" + arguments + "]).Raw";
+                    string sourceFlag = node.Value == "ToJson" && receiver.Kind is SyntaxKind.NamedSubtemplate or SyntaxKind.InlineTemplate
+                        ? ", templateSource: true" : "";
+                    expression = "External(" + Quote(node.Value!) + ", () => " + input + ", [" + arguments + "]" + sourceFlag + ").Raw";
                 }
                 break;
             case SyntaxKind.Regex:

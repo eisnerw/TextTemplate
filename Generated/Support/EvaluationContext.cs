@@ -280,7 +280,7 @@ internal sealed class EvaluationContext
         else if (value.ValueKind == JsonValueKind.Null) throw new InvalidOperationException("Null list data is not a legacy data context.");
         return data;
     }
-    internal enum LookupKind { Ordinary, Context, Output, Equality }
+    internal enum LookupKind { Ordinary, Context, Output, Comparison }
     internal object? Lookup(string path, LookupKind kind = LookupKind.Ordinary)
         => valueFunction is null ? LookupDefault(path, kind) : valueFunction(new ValueLookup(this, path, kind)).Raw;
     internal object? LookupDefault(string path, LookupKind kind = LookupKind.Ordinary)
@@ -295,7 +295,7 @@ internal sealed class EvaluationContext
             {
                 // Compare stored JSON directly before legacy lookup drops empty
                 // arrays, collapses singleton arrays or coerces their elements.
-                if (kind == LookupKind.Equality && dot < 0 &&
+                if (kind == LookupKind.Comparison && dot < 0 &&
                     found is JsonElement { ValueKind: JsonValueKind.Array or JsonValueKind.Object })
                     return found;
                 if (found is JsonElement { ValueKind: JsonValueKind.Array } array)
@@ -1016,11 +1016,15 @@ internal sealed class EvaluationContext
     private static JsonElement ComparisonData(object? value) => value is JsonElement json
         ? json : JsonElement.Parse(TemplateJson.Serialize(value));
 
-    internal static bool Compare(object? left, string operation, object? right)
+    internal static bool Compare(object? left, string operation, object? right,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {
         left = Intermediate(left); right = Intermediate(right);
-        if (operation is "=" or "==" or "!=" && (IsStructured(left) || IsStructured(right)))
+        if (IsStructured(left) || IsStructured(right))
         {
+            if (operation is not ("=" or "==" or "!="))
+                throw new NotSupportedException(file + ":" + line + ": Cannot order objects or arrays with " + operation + ". Compare scalar fields instead.");
             bool equal = IsStructured(left) && IsStructured(right) &&
                 JsonElement.DeepEquals(ComparisonData(left), ComparisonData(right));
             return operation == "!=" ? !equal : equal;

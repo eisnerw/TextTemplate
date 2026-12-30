@@ -192,6 +192,7 @@ public sealed class GenerationTests
             {
                 ["custom"] = "{name.choose(name.UnregisteredOperand())}",
                 ["upper"] = "{name.ToUpper(name.UnregisteredOperand())}",
+                ["templateJson"] = "{[hello].ToJson(name.UnregisteredOperand())}",
                 ["case"] = "{name.Case('a',name.UnregisteredOperand(),'other')}",
                 ["shortCase"] = "{name.Case(name.UnregisteredOperand())}",
                 ["group"] = "{name.GroupBy(name.UnregisteredOperand(),name.UnregisteredOperand())}",
@@ -227,6 +228,7 @@ public sealed class GenerationTests
                         var extensions = new TemplateExtensions()
                             .AddMethod("choose", call => call.Context.Lookup("name"))
                             .AddMethod("ToUpper", call => TemplateValue.From("override"))
+                            .AddMethod("ToJson", call => TemplateValue.From("json"))
                             .AddMethod("Case", call => TemplateValue.From("case"))
                             .AddMethod("GroupBy", call => TemplateValue.From("group"))
                             .AddMethod("Where", call => TemplateValue.From("where"))
@@ -257,7 +259,7 @@ public sealed class GenerationTests
                                 _ = lookup.ToString();
                                 return TemplateValue.From("[" + lookup.DefaultValue().Render() + "]");
                             });
-                        foreach (string name in new[] { "custom", "upper", "case", "shortCase", "group", "where", "count", "countPredicate", "index", "join", "named", "repeated", "lookup" })
+                        foreach (string name in new[] { "custom", "upper", "templateJson", "case", "shortCase", "group", "where", "count", "countPredicate", "index", "join", "named", "repeated", "lookup" })
                             Console.WriteLine(GeneratedTemplates.Render(name, data.RootElement, extensions: extensions));
                         Console.WriteLine(GeneratedTemplates.Render("annotation", data.RootElement, extensions: extensions));
                         Console.WriteLine(GeneratedTemplates.Render("annotationInclude", data.RootElement, extensions: extensions));
@@ -287,7 +289,7 @@ public sealed class GenerationTests
             Assert.True(build.Exit == 0, build.Output + build.Error);
             var actual = Run("dotnet", output, "bin/Debug/net10.0/GeneratedTemplates.dll");
             Assert.True(actual.Exit == 0, actual.Error);
-            Assert.Equal("Alice\noverride\ncase\ncase\ngroup\nwhere\ncount\ncount\nindex\njoin\nnamed\n12\n[Alice]|Alice|[Alice]|Alice\nAlice!|alice!|inner|Alice\nend\nfrom include\n1\nOK\n", actual.Output);
+            Assert.Equal("Alice\noverride\njson\ncase\ncase\ngroup\nwhere\ncount\ncount\nindex\njoin\nnamed\n12\n[Alice]|Alice|[Alice]|Alice\nAlice!|alice!|inner|Alice\nend\nfrom include\n1\nOK\n", actual.Output);
             // Regeneration leaves the handwritten source intact and includes it again.
             string before = File.ReadAllText(Path.Combine(extensions, "Probe.cs"));
             Assert.Equal(0, Program.Main(["--root", input, "--output", output]));
@@ -423,6 +425,7 @@ public sealed class GenerationTests
     }
 
     [Theory]
+    [InlineData("structured-errors")]
     [InlineData("equality")]
     [InlineData("render-data")]
     [InlineData("context-values")]
@@ -522,6 +525,11 @@ public sealed class GenerationTests
                     int contextExit = item.TryGetProperty("csharpExitCode", out var exit) ? exit.GetInt32() : expectedExit;
                     Assert.True(actual.Exit == contextExit, name + ": " + actual.Error);
                     Match(contextOutput.GetString()!, actual.Output, name + " C# output");
+                    if (item.TryGetProperty("csharpError", out var diagnostic))
+                    {
+                        Assert.Contains(diagnostic.GetString()!, actual.Error);
+                        Assert.Matches(@"\.cs:\d+:", actual.Error);
+                    }
                     continue;
                 }
                 // Approved exception in COMPLETION.md. C# retains indirectly included definitions.

@@ -73,7 +73,7 @@ internal sealed partial class Countpredicate(EvaluationContext context) : Templa
     // Source: "templates/countpredicate.template":3:23
     private bool renderContent()
     {
-        return EvaluationContext.Compare(Get("age"), ">=", EvaluationContext.ParseInteger("18"));
+        return EvaluationContext.Compare(Get("age", forComparison: true), ">=", EvaluationContext.ParseInteger("18"));
     }
 
     // Template:
@@ -81,7 +81,7 @@ internal sealed partial class Countpredicate(EvaluationContext context) : Templa
     // Source: "templates/countpredicate.template":4:38
     private bool renderContent_2()
     {
-        return (IsTruthy("active") && EvaluationContext.Compare(Get("age"), ">", EvaluationContext.ParseInteger("30")));
+        return (IsTruthy("active") && EvaluationContext.Compare(Get("age", forComparison: true), ">", EvaluationContext.ParseInteger("30")));
     }
 
     // Template:
@@ -109,7 +109,7 @@ internal sealed partial class Countpredicate(EvaluationContext context) : Templa
     // Source: "templates/countpredicate.template":14:20
     private bool renderContent_3()
     {
-        return EvaluationContext.Compare(Get("age"), ">", Get("$1"));
+        return EvaluationContext.Compare(Get("age", forComparison: true), ">", Get("$1", forComparison: true));
     }
 
 }

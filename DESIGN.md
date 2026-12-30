@@ -45,7 +45,8 @@ provide an explanatory fallback or preview already evaluated content.
 The no-argument `.ToJson()` on a data value serializes the value itself. Node
 sometimes returns a dictionary keyed by the original expression. C# keeps
 expressions in comments only. Calls on inline or named templates that would
-expose original template source remain outside this implementation.
+expose original template source raise a runtime error when reached.
+Registered extension methods retain precedence.
 
 ### Structural equality
 
@@ -54,8 +55,10 @@ This preserves empty and singleton arrays and the native types of nested values.
 Computed data uses the same data-only projection as `.ToJson()`, excluding
 parent links and runtime state. `JsonElement.DeepEquals` compares the values
 recursively, ignoring object key order and preserving array order. A structured
-value differs from a scalar, null or a missing field. Existing scalar comparisons
-and ordering operators are unchanged.
+value differs from a scalar, null or a missing field. Scalar comparisons retain their
+existing behavior. The ordering operators `<`, `>`, `<=` and `>=` preserve
+the same field shapes and reject structured operands with a generated C#
+location. This decision leaves `OrderBy`, `GreaterThan` and `LessThan` unchanged.
 
 ## 2. Existing source material
 
@@ -916,12 +919,8 @@ but Node retains partial output whereas C# aborts rendering under its existing
 built-in error policy. These cases are failure-status checks, not rendered-output
 parity claims. Successful cases compare exact text.
 
-ToJson remains a separate design decision. The legacy implementation sometimes
-returns original inline or named template source as JSON data, and uses source
-expressions as object keys. Full compatibility for those forms conflicts with the
-current rule that original template source appears only in generated comments.
-Do not silently embed that source or replace the legacy output with different JSON;
-resolve the contract before implementing those forms.
+The data serialization and template-source decision is recorded above.
+
 
 ### Index, Join, date and regex compatibility increment (2026-10-27)
 
@@ -969,7 +968,7 @@ year zero, non-scalar inputs, and uncharacterized parsing forms; duplicate and
 escaped/supplementary regex capture names are also unfinished. Inline-template
 calls remain deferred because the attempted form does not work in the legacy
 interpreter; named templates provide the substitute. Log/@Debug await the logging
-design, and ToJson retains the source-metadata conflict described above. Other
+design. Other
 existing stubs (including HTTP resources and recognized-date EncodeFor) are not
 claimed as implemented by this increment.
 
@@ -1005,7 +1004,7 @@ This supersedes the earlier capture-name stub list. New names, date parsing,
 date encoding, replacement, and include-scope cases are frozen under
 `tests/node-reference/`, with runnable reference templates and provenance snapshots.
 
-The current remaining work is tracked in COMPLETION.md. Log/@Debug, ToJson, and
+The current remaining work is tracked in COMPLETION.md. Log/@Debug and
 external-resource hosting remain separate design items, not silently substituted
 implementations. The new tools/validate.py runs generation, builds, both test
 suites, and collection comparison; offline exceptions require its explicit flag.

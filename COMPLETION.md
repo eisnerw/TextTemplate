@@ -33,15 +33,9 @@ continue to report invalid-date errors.
 
 ## Implementation order
 
-1. Characterize each dynamic annotation argument with Node, then extend the
-   emitter and compare standalone output, including nested scope and resets.
-2. Exercise include layouts and chains, tracking definition visibility and
-   annotation inheritance across each call.
-3. Classify remaining structured composition
-   by reference output or failure. Cover valid forms and preserve observed errors.
-4. Audit remaining fallbacks against grammar productions and registered methods.
-5. Resolve the diagnostics and ToJson design questions below before implementing
-   those features. Run full validation and review regenerated sources.
+1. Characterize annotation reads and calls on data, including scope and resets.
+2. Check how Node handles extra data-method arguments and empty includes.
+3. Implement the diagnostics callback and run full validation.
 
 ## Execution coverage still to finish
 
@@ -76,9 +70,30 @@ continue to report invalid-date errors.
 - [x] Implicit JSON for objects and structured collections, comma-separated
   scalar arrays and explicit `.ToJson()` for data values.
 - [x] Structural equality and inequality for objects and collections.
-- [ ] Determine how to handle ordering operators on structured values.
-- [ ] Audit generic emitter fallbacks against the frozen grammar and documented
-  methods. Unknown unregistered extension methods should remain explicit errors.
+- [x] Reject structured ordering and template-source serialization when reached.
+  See `structured-errors-cases.json` for the separate Node and C# expectations.
+- [x] Audit generic emitter fallbacks against grammar productions and methods.
+
+## Fallback audit
+
+A fresh generation of the active reference collection produced no calls to
+`Unsupported`. The only external method names were `test` and `Anded`. Unknown
+methods and annotations still require host registration. Subtemplate sections
+are handled during definition registration. Inline method calls remain deferred
+because the attempted syntax failed in Node (see DESIGN.md).
+
+The following valid Node inputs still reach fallback paths in C#. The probes
+used `{"a":{"x":1},"b":[1]}`.
+
+- [ ] Support annotation reads outside annotation arguments. Node renders
+  `{@.bulletMode}` as `implicit` and `{@}` and `{@foo}` as empty text.
+  Review editor-only source and token inspection separately.
+- [ ] Characterize annotations on data receivers. Node renders
+  `{a.@MissingValue('x')}` and `{a.@Include()}` as empty text.
+  Check zero-argument includes on template receivers separately.
+- [ ] Resolve extra arguments to data `.ToJson()`. Node renders
+  `{a.ToJson('x')}` as a pretty-printed object containing `x` with value 1.
+  Check argument evaluation before extending the no-argument C# method.
 
 ## Design work
 
@@ -87,10 +102,12 @@ continue to report invalid-date errors.
   rendered output separate; specify levels, scope, deferred evaluation, and
   diagnostic location using maintained C# sources. Debug inspection must remain
   side-effect-free. Do not claim editor debug traces are already reproduced.
-- [ ] ToJson: resolve legacy forms that expose original template source against
-  the rule that original source belongs only in generated comments.
 
 ## Approved compatibility exceptions
+
+Ordering an object or array and requesting inline or named template source via
+`.ToJson()` raise runtime errors at the generated C# location. Node can return
+a coerced comparison result or expose original template text.
 
 [Structural equality](DESIGN.md#structural-equality) compares objects by key
 and value, and arrays by position. Node can coerce different records to the
