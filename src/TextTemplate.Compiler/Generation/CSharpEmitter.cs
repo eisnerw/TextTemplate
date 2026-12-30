@@ -78,7 +78,7 @@ public sealed class CSharpEmitter
         var mainMap = new List<string>(); var sharedMap = new List<string>(); var importMap = new List<string>();
         var unitNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "TemplateExtensions", "TemplateExtensionRegistration", "ExtensionAnnotation", "IntrinsicAnnotations", "ExtensionCall", "ExtensionArguments", "ExtensionContext", "ValueLookup", "TemplateDebug", "TemplateValue", "GeneratedTemplates", "EvaluationContext", "TemplateContent", "TemplateUnit", "Builtins", "NodeCasing", "NodeIdentifiers", "TemplateRegex", "TemplateDate", "BulletIndent", "SubtemplateDefinitions", "Common",
+            "TemplateExtensions", "TemplateExtensionRegistration", "ExtensionAnnotation", "IntrinsicAnnotations", "ExtensionCall", "ExtensionArguments", "ExtensionContext", "ValueLookup", "TemplateDebug", "TemplateJson", "TemplateValue", "GeneratedTemplates", "EvaluationContext", "TemplateContent", "TemplateUnit", "Builtins", "NodeCasing", "NodeIdentifiers", "TemplateRegex", "TemplateDate", "BulletIndent", "SubtemplateDefinitions", "Common",
             "System", "StringComparer", "StringComparison", "JsonElement", "JsonDocument", "JsonValueKind",
             "Dictionary", "List", "Func", "Action", "Regex", "CultureInfo", "Math", "Console", "File",
             "Exception", "ArgumentException", "InvalidOperationException", "NotImplementedException"
@@ -193,7 +193,8 @@ public sealed class CSharpEmitter
                     throw new NotImplementedException(file + ":" + line + ": Execution is not implemented yet: Call " + name);
                 return Value(receiver()).Apply(value => method(new ExtensionCall(context, EvaluationContext.Intermediate(value), arguments)).Raw);
             }
-            protected TemplateValue Read(string path, bool forContext = false) => Value(context.Lookup(path, forContext));
+            protected TemplateValue Read(string path, bool forContext = false) => Value(context.Lookup(path,
+                forContext ? EvaluationContext.LookupKind.Context : EvaluationContext.LookupKind.Output));
             protected TemplateValue Collect(Func<EvaluationContext, object?> body) => Value(context.Receiver(body));
             protected TemplateValue Collect(object? literal) => Collect(_ => literal);
             protected void RegisterEach(SubtemplateDefinitions definitions, string name, Func<TUnit, object?> body, Func<TUnit, EvaluationContext> import)
@@ -872,6 +873,12 @@ public sealed class CSharpEmitter
                         expression = Fluent(input) + "\n            .Case(" + function + ", " + string.Join(", ", caseArgs.Select(arg => "() => " + Call(arg))) + ").Raw";
                     }
                 }
+                else if (node.Value == "ToJson" && !node.Children.Skip(1).SelectMany(child => child.Children).Any()
+                    && receiver.Kind is not (SyntaxKind.NamedSubtemplate or SyntaxKind.InlineTemplate))
+                {
+                    // Serialize data only. Never embed the receiver's source text.
+                    expression = Fluent(Call(node.Children[0])) + ".ToJson().Raw";
+                }
                 // No-argument Count retains its distinct legacy counting rules.
                 else if (node.Value!.StartsWith('#') || (node.Value == "Count" && !node.Children.Skip(1).SelectMany(child => child.Children).Any()) || node.Value is "Index" or "EncodeFor" or "ToDate" or "Compose" or "IfMissing" or "Join" or "Align" or "Trim" or "StartsWith" or "EndsWith" or "Contains" or "Replace" or "Substr" or "IndexOf" or "LastIndexOf" or "EndIndexOf" or "ToUpper" or "ToLower" or "GreaterThan" or "LessThan" or "Matches" or "Assert")
                 {
@@ -881,7 +888,8 @@ public sealed class CSharpEmitter
                         : node.Children[0].Kind == SyntaxKind.NamedSubtemplate
                         ? "Subtemplate(" + Quote(node.Children[0].Value!) + ").Raw"
                         : Collected(node.Children[0]);
-                    string fluentInput = Fluent(input);
+                    string fluentInput = node.Value == "Compose" && node.Children[0].Kind == SyntaxKind.Identifier
+                        ? Fluent(Call(node.Children[0])) : Fluent(input);
                     string prefix = node.Value.StartsWith('#') ? Quote(node.Value[1..]) : "";
                     string deferredArguments = arguments.Length > 0 && node.Value is "ToDate" or "EncodeFor" or "Join" or "Index" ? "[" + arguments + "]" : arguments;
                     expression = fluentInput + "\n            ." + (node.Value.StartsWith('#') ? "Call" : node.Value) + "(" + prefix +

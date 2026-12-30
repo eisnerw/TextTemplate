@@ -24,7 +24,8 @@ internal abstract class TemplateUnit<TUnit>(EvaluationContext context, Func<Eval
             throw new NotImplementedException(file + ":" + line + ": Execution is not implemented yet: Call " + name);
         return Value(receiver()).Apply(value => method(new ExtensionCall(context, EvaluationContext.Intermediate(value), arguments)).Raw);
     }
-    protected TemplateValue Read(string path, bool forContext = false) => Value(context.Lookup(path, forContext));
+    protected TemplateValue Read(string path, bool forContext = false) => Value(context.Lookup(path,
+        forContext ? EvaluationContext.LookupKind.Context : EvaluationContext.LookupKind.Output));
     protected TemplateValue Collect(Func<EvaluationContext, object?> body) => Value(context.Receiver(body));
     protected TemplateValue Collect(object? literal) => Collect(_ => literal);
     protected void RegisterEach(SubtemplateDefinitions definitions, string name, Func<TUnit, object?> body, Func<TUnit, EvaluationContext> import)

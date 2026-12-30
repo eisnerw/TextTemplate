@@ -6,7 +6,7 @@ TextTemplate is an existing template language whose scripts must continue to wor
 
 The initial goal is **compatibility, not language redesign**. Future changes to grammar and semantics may be considered after a dependable A/B test suite exists.
 
-The [approved compatibility exceptions](COMPLETION.md#approved-compatibility-exceptions) cover transitive include visibility and C# value contexts.
+The [approved compatibility exceptions](COMPLETION.md#approved-compatibility-exceptions) cover transitive include visibility, C# value contexts and default data rendering.
 
 ### C# value contexts
 
@@ -30,6 +30,22 @@ The same normalization applies to initial JSON data and resolved resources.
 Ordinary reads and list method receivers retain their existing rules. A rendered
 list is already content. It does not introduce a new scalar context.
 The grammar and the reference interpreter remain unchanged.
+
+### Default data rendering
+
+The [rendering rules](README.md#rendering-data-in-generated-c) apply at the
+output boundary. Output reads preserve array shape even for zero or one element.
+Ordinary method receivers retain legacy lookup rules. Explicitly rendered
+sequences retain their layout, including when passed as context input.
+The serializer traverses stored values and ordered data fields only. It omits
+parent links, unwraps synthetic value contexts and retains real `_` fields.
+Rendering fails on unsupported or cyclic data. Debugger inspection can instead
+provide an explanatory fallback or preview already evaluated content.
+
+The no-argument `.ToJson()` on a data value serializes the value itself. Node
+sometimes returns a dictionary keyed by the original expression. C# keeps
+expressions in comments only. Calls on inline or named templates that would
+expose original template source remain outside this implementation.
 
 ## 2. Existing source material
 

@@ -1447,6 +1447,7 @@
   },
   {
     "name": "raw-data-root-1",
+    "csharp": "[{\"name\":\"A\"}]",
     "script": "{*}",
     "data": [
       {
@@ -1457,6 +1458,7 @@
   },
   {
     "name": "raw-data-named-1",
+    "csharp": "{\"name\":\"A\"}",
     "script": "{#data}\nSubtemplates:\n{#data:[{*}]}",
     "data": [
       {
@@ -1477,6 +1479,7 @@
   },
   {
     "name": "raw-data-inline-1",
+    "csharp": "X{\"name\":\"A\"}Y",
     "script": "X{[{*}]}Y",
     "data": [
       {
@@ -1497,6 +1500,7 @@
   },
   {
     "name": "raw-data-root-2",
+    "csharp": "[{\"name\":\"A\"},{\"name\":\"B\"}]",
     "script": "{*}",
     "data": [
       {
@@ -1510,6 +1514,7 @@
   },
   {
     "name": "raw-data-named-2",
+    "csharp": "{\"name\":\"A\"}\n{\"name\":\"B\"}",
     "script": "{#data}\nSubtemplates:\n{#data:[{*}]}",
     "data": [
       {
@@ -1536,6 +1541,7 @@
   },
   {
     "name": "raw-data-inline-2",
+    "csharp": "X\n   {\"name\":\"A\"}\n   {\"name\":\"B\"}Y",
     "script": "X{[{*}]}Y",
     "data": [
       {
@@ -1562,6 +1568,7 @@
   },
   {
     "name": "raw-data-root-3",
+    "csharp": "[{\"name\":\"A\"},{\"name\":\"B\"},{\"name\":\"C\"}]",
     "script": "{*}",
     "data": [
       {
@@ -1578,6 +1585,7 @@
   },
   {
     "name": "raw-data-named-3",
+    "csharp": "{\"name\":\"A\"}\n{\"name\":\"B\"}\n{\"name\":\"C\"}",
     "script": "{#data}\nSubtemplates:\n{#data:[{*}]}",
     "data": [
       {
@@ -1610,6 +1618,7 @@
   },
   {
     "name": "raw-data-inline-3",
+    "csharp": "X\n   {\"name\":\"A\"}\n   {\"name\":\"B\"}\n   {\"name\":\"C\"}Y",
     "script": "X{[{*}]}Y",
     "data": [
       {
@@ -1650,6 +1659,7 @@
   },
   {
     "name": "raw-data-nested-list",
+    "csharp": "X[{\"name\":\"A\"},{\"name\":\"B\"}]Y",
     "script": "X{pets}Y",
     "data": {
       "pets": [
@@ -1665,6 +1675,7 @@
   },
   {
     "name": "raw-data-mixed",
+    "csharp": "X\n   {\"name\":\"A\"}\n   {\"name\":\"B\"}Y",
     "script": "X{#data}Y\nSubtemplates:\n{#data:[{*}]}",
     "data": [
       {

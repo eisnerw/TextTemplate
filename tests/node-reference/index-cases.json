@@ -563,6 +563,7 @@
   },
   {
     "name": "index-receiver23",
+    "csharp": "{\"name\":\"A\"}",
     "script": "{rows.Index(2)}",
     "data": {
       "rows": {
@@ -603,6 +604,7 @@
   },
   {
     "name": "index-receiver26",
+    "csharp": "{\"name\":\"A\",\"details\":{\"x\":\"a\"}}",
     "script": "{rows.Index(2)}",
     "data": {
       "rows": [

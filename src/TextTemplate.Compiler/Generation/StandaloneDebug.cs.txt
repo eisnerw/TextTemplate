@@ -53,73 +53,86 @@ internal static class TemplateDebug
     {
         try
         {
-            using MemoryStream stream = new();
-            using (Utf8JsonWriter writer = new(stream, new JsonWriterOptions
-            {
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-            }))
-            {
-                HashSet<object> ancestors = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
-                void Write(object? item, int depth)
-                {
-                    if (depth > 64) throw new NotSupportedException("data exceeds inspection depth");
-                    switch (item)
-                    {
-                        case null: writer.WriteNullValue(); return;
-                        case string text: writer.WriteStringValue(text); return;
-                        case bool flag: writer.WriteBooleanValue(flag); return;
-                        case double number when double.IsFinite(number): writer.WriteNumberValue(number); return;
-                        case int number: writer.WriteNumberValue(number); return;
-                        case long number: writer.WriteNumberValue(number); return;
-                        case JsonElement json when json.ValueKind != JsonValueKind.Undefined: json.WriteTo(writer); return;
-                        case TemplateValue typed: Write(typed.Raw, depth + 1); return;
-                        case EvaluationContext.Missing: throw new NotSupportedException("missing value has no JSON representation");
-                        case TemplateContent content: writer.WriteStringValue(Preview(content)); return;
-                    }
-                    if (item is not EvaluationContext.Data and not EvaluationContext.Arguments and not EvaluationContext.RenderedList and not object?[])
-                        throw new NotSupportedException("unsupported JSON value: " + item.GetType().Name);
-                    if (!ancestors.Add(item)) throw new NotSupportedException("cyclic data");
-                    try
-                    {
-                        if (item is EvaluationContext.Data { Items: null } record)
-                        {
-                            writer.WriteStartObject();
-                            foreach (var entry in record.Values)
-                            {
-                                writer.WritePropertyName(entry.Key);
-                                Write(entry.Value, depth + 1);
-                            }
-                            writer.WriteEndObject();
-                        }
-                        else
-                        {
-                            IEnumerable<object?> items = item switch
-                            {
-                                EvaluationContext.Data data => data.Items!,
-                                EvaluationContext.Arguments arguments => arguments.Items,
-                                EvaluationContext.RenderedList list => list.Items,
-                                _ => (object?[])item
-                            };
-                            writer.WriteStartArray();
-                            foreach (object? element in items)
-                            {
-                                // Hide synthetic element wrappers, preserving genuine records with an _ field.
-                                object? elementValue = item is EvaluationContext.Data && element is EvaluationContext.Data { IsValueContext: true } scalar
-                                    ? scalar.Values["_"] : element;
-                                Write(elementValue, depth + 1);
-                            }
-                            writer.WriteEndArray();
-                        }
-                    }
-                    finally { ancestors.Remove(item); }
-                }
-                Write(value, 0);
-            }
-            return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+            return TemplateJson.Serialize(value, Preview);
         }
         catch (Exception error) when (error is NotSupportedException or JsonException or ObjectDisposedException or ArgumentException or InvalidOperationException)
         {
             return "<" + error.Message + ">";
         }
+    }
+}
+
+// The render path is strict. Only debugger inspection may substitute preview text.
+internal static class TemplateJson
+{
+    internal static string Serialize(object? value, Func<object?, string>? preview = null)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter writer = new(stream, new JsonWriterOptions
+        {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        }))
+        {
+            HashSet<object> ancestors = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+            void Write(object? item, int depth)
+            {
+                if (depth > 64) throw new NotSupportedException("data exceeds inspection depth");
+                switch (item)
+                {
+                    case null: writer.WriteNullValue(); return;
+                    case string text: writer.WriteStringValue(text); return;
+                    case bool flag: writer.WriteBooleanValue(flag); return;
+                    case double number when double.IsFinite(number): writer.WriteNumberValue(number); return;
+                    case int number: writer.WriteNumberValue(number); return;
+                    case long number: writer.WriteNumberValue(number); return;
+                    case JsonElement json when json.ValueKind != JsonValueKind.Undefined: json.WriteTo(writer); return;
+                    case TemplateValue typed: Write(typed.Raw, depth + 1); return;
+                    case EvaluationContext.Missing: throw new NotSupportedException("missing value has no JSON representation");
+                    case TemplateContent content when preview is not null: writer.WriteStringValue(preview(content)); return;
+                    case TemplateDate date: writer.WriteStringValue(date.Render()); return;
+                    case EvaluationContext.Data { IsValueContext: true } wrapper when preview is null:
+                        Write(wrapper.Values["_"], depth + 1);
+                        return;
+                }
+                if (item is not EvaluationContext.Data and not EvaluationContext.Arguments and not EvaluationContext.RenderedList and not object?[])
+                    throw new NotSupportedException("unsupported JSON value: " + item.GetType().Name);
+                if (!ancestors.Add(item)) throw new NotSupportedException("cyclic data");
+                try
+                {
+                    if (item is EvaluationContext.Data { Items: null } record)
+                    {
+                        writer.WriteStartObject();
+                        foreach (var entry in record.Values)
+                        {
+                            writer.WritePropertyName(entry.Key);
+                            Write(entry.Value, depth + 1);
+                        }
+                        writer.WriteEndObject();
+                    }
+                    else
+                    {
+                        IEnumerable<object?> items = item switch
+                        {
+                            EvaluationContext.Data data => data.Items!,
+                            EvaluationContext.Arguments arguments => arguments.Items,
+                            EvaluationContext.RenderedList list => list.Items,
+                            _ => (object?[])item
+                        };
+                        writer.WriteStartArray();
+                        foreach (object? element in items)
+                        {
+                            // Hide synthetic element wrappers, preserving genuine records with an _ field.
+                            object? elementValue = item is EvaluationContext.Data && element is EvaluationContext.Data { IsValueContext: true } scalar
+                                ? scalar.Values["_"] : element;
+                            Write(elementValue, depth + 1);
+                        }
+                        writer.WriteEndArray();
+                    }
+                }
+                finally { ancestors.Remove(item); }
+            }
+            Write(value, 0);
+        }
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
     }
 }

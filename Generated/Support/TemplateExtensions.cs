@@ -129,15 +129,15 @@ public sealed class ExtensionAnnotation
 public sealed class ValueLookup
 {
     private readonly EvaluationContext context;
-    private readonly bool forContext;
-    internal ValueLookup(EvaluationContext context, string name, bool forContext)
+    private readonly EvaluationContext.LookupKind kind;
+    internal ValueLookup(EvaluationContext context, string name, EvaluationContext.LookupKind kind)
     {
         this.context = context;
         Name = name;
-        this.forContext = forContext;
+        this.kind = kind;
     }
     public string Name { get; }
-    public TemplateValue DefaultValue() => new(context, context.LookupDefault(Name, forContext));
+    public TemplateValue DefaultValue() => new(context, context.LookupDefault(Name, kind));
     public override string ToString() => "Value lookup: " + Name;
 }
 

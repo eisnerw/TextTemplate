@@ -1,0 +1,456 @@
+[
+  {
+    "name": "render-object",
+    "script": "{v}",
+    "data": {
+      "v": {
+        "z": 1,
+        "a": false,
+        "b": null,
+        "c": {
+          "k": "À \"x\"\n&"
+        }
+      }
+    },
+    "expected": "",
+    "csharp": "{\"z\":1,\"a\":false,\"b\":null,\"c\":{\"k\":\"À \\\"x\\\"\\n&\"}}"
+  },
+  {
+    "name": "render-records",
+    "script": "{v}",
+    "data": {
+      "v": [
+        {
+          "a": 1
+        },
+        {
+          "b": 2
+        }
+      ]
+    },
+    "expected": "\n",
+    "csharp": "[{\"a\":1},{\"b\":2}]"
+  },
+  {
+    "name": "render-one",
+    "script": "{v}",
+    "data": {
+      "v": [
+        {
+          "x": 1
+        }
+      ]
+    },
+    "expected": "",
+    "csharp": "[{\"x\":1}]"
+  },
+  {
+    "name": "render-mixed",
+    "script": "{v}",
+    "data": {
+      "v": [
+        "red",
+        42,
+        {
+          "a": false
+        }
+      ]
+    },
+    "expected": "\n\n",
+    "csharp": "[\"red\",42,{\"a\":false}]"
+  },
+  {
+    "name": "render-nested",
+    "script": "{v}",
+    "data": {
+      "v": [
+        [
+          1,
+          2
+        ],
+        [
+          3
+        ]
+      ]
+    },
+    "expected": "\n",
+    "csharp": "[[1,2],[3]]"
+  },
+  {
+    "name": "render-nulls",
+    "script": "{v}",
+    "data": {
+      "v": [
+        1,
+        null,
+        0
+      ]
+    },
+    "expected": "",
+    "csharp": "[1,null,0]"
+  },
+  {
+    "name": "render-empty",
+    "script": "{v}",
+    "data": {
+      "v": []
+    },
+    "expected": "",
+    "csharp": "[]"
+  },
+  {
+    "name": "render-record",
+    "script": "{v}",
+    "data": {
+      "v": {}
+    },
+    "expected": "",
+    "csharp": "{}"
+  },
+  {
+    "name": "render-underscore",
+    "script": "{v}",
+    "data": {
+      "v": {
+        "_": "raw"
+      }
+    },
+    "expected": "",
+    "csharp": "{\"_\":\"raw\"}"
+  },
+  {
+    "name": "render-underscores",
+    "script": "{v}",
+    "data": {
+      "v": [
+        {
+          "_": "a"
+        },
+        {
+          "_": "b"
+        }
+      ]
+    },
+    "expected": "\n",
+    "csharp": "[{\"_\":\"a\"},{\"_\":\"b\"}]"
+  },
+  {
+    "name": "render-numbers",
+    "script": "{v}",
+    "data": {
+      "v": [
+        1,
+        0,
+        -2.5
+      ]
+    },
+    "expected": "\n\n",
+    "csharp": "1, 0, -2.5"
+  },
+  {
+    "name": "render-flags",
+    "script": "{v}",
+    "data": {
+      "v": [
+        true,
+        false
+      ]
+    },
+    "expected": "\n",
+    "csharp": "true, false"
+  },
+  {
+    "name": "render-text",
+    "script": "{v}",
+    "data": {
+      "v": [
+        "red",
+        "",
+        "blue"
+      ]
+    },
+    "expected": "\n\n",
+    "csharp": "red, , blue"
+  },
+  {
+    "name": "render-one-string",
+    "script": "{v}",
+    "data": {
+      "v": [
+        "a"
+      ]
+    },
+    "expected": "",
+    "csharp": "a"
+  },
+  {
+    "name": "render-plain",
+    "script": "{v}",
+    "data": {
+      "v": [
+        "a",
+        "b"
+      ]
+    },
+    "expected": "\n",
+    "csharp": "a, b"
+  },
+  {
+    "name": "render-inline",
+    "script": "{:[{v}]}",
+    "data": {
+      "v": [
+        "a",
+        "b"
+      ]
+    },
+    "expected": "a, b",
+    "csharp": "a, b"
+  },
+  {
+    "name": "render-context",
+    "script": "{v:[{*}]}",
+    "data": {
+      "v": [
+        "a",
+        "b"
+      ]
+    },
+    "expected": "a\nb",
+    "csharp": "a, b"
+  },
+  {
+    "name": "render-formatted",
+    "script": "{v:[{.} {name}]}",
+    "data": {
+      "v": [
+        {
+          "name": "A"
+        },
+        {
+          "name": "B"
+        }
+      ]
+    },
+    "expected": "(0.0) A\n(0.1) B",
+    "csharp": "(0.0) A\n(0.1) B"
+  },
+  {
+    "name": "render-null",
+    "script": "L{v}R",
+    "data": {
+      "v": null
+    },
+    "expected": "",
+    "csharp": ""
+  },
+  {
+    "name": "render-missing",
+    "script": "L{absent}R",
+    "data": {
+      "v": {}
+    },
+    "expected": "",
+    "csharp": ""
+  },
+  {
+    "name": "render-json-strings",
+    "script": "{v.ToJson()}",
+    "data": {
+      "v": [
+        "a",
+        "b"
+      ]
+    },
+    "expected": "[\n   \"a\",\n   \"b\"\n]",
+    "csharp": "[\"a\",\"b\"]"
+  },
+  {
+    "name": "render-json-empty",
+    "script": "{v.ToJson()}",
+    "data": {
+      "v": []
+    },
+    "expected": "{\"v\":{\"type\":\"missing\",\"key\":\"v\"}}",
+    "csharp": "[]"
+  },
+  {
+    "name": "render-json-number",
+    "script": "{v.ToJson()}",
+    "data": {
+      "v": 42
+    },
+    "expected": "{\"v\":42}",
+    "csharp": "42"
+  },
+  {
+    "name": "render-json-object",
+    "script": "{v.ToJson()}",
+    "data": {
+      "v": {
+        "name": "Ada"
+      }
+    },
+    "expected": "{\n   \"name\": \"Ada\"\n}",
+    "csharp": "{\"name\":\"Ada\"}"
+  },
+  {
+    "name": "render-json-records",
+    "script": "{v.ToJson()}",
+    "data": {
+      "v": [
+        {
+          "name": "A"
+        }
+      ]
+    },
+    "expected": "{\n   \"name\": \"A\"\n}",
+    "csharp": "[{\"name\":\"A\"}]"
+  },
+  {
+    "name": "render-json-string",
+    "script": "{v.ToJson()}",
+    "data": {
+      "v": "red"
+    },
+    "expected": "{\"v\":\"red\"}",
+    "csharp": "\"red\""
+  },
+  {
+    "name": "render-json-context",
+    "script": "{v:[{_.ToJson()}]}",
+    "data": {
+      "v": [
+        "a",
+        "b"
+      ]
+    },
+    "expected": "{\"_\":\"a\"}\n{\"_\":\"b\"}",
+    "csharp": "[\"a\",\"b\"]"
+  },
+  {
+    "name": "render-types",
+    "script": "{v}",
+    "data": {
+      "v": [
+        "a",
+        1,
+        false
+      ]
+    },
+    "expected": "\n\n",
+    "csharp": "[\"a\",1,false]"
+  },
+  {
+    "name": "render-nested-singleton",
+    "script": "{v}",
+    "data": {
+      "v": [
+        [
+          {
+            "n": 1
+          }
+        ]
+      ]
+    },
+    "expected": "",
+    "csharp": "[[{\"n\":1}]]"
+  },
+  {
+    "name": "render-large",
+    "script": "{v}",
+    "data": {
+      "v": [
+        {
+          "a": 0
+        },
+        9007199254740993
+      ]
+    },
+    "expected": "\n",
+    "csharp": "[{\"a\":0},9007199254740993]"
+  },
+  {
+    "name": "render-escaped",
+    "script": "{v}",
+    "data": {
+      "v": {
+        "x": "tab\tline\n\"",
+        "z": false
+      }
+    },
+    "expected": "",
+    "csharp": "{\"x\":\"tab\\tline\\n\\\"\",\"z\":false}"
+  },
+  {
+    "name": "render-numbers-compose",
+    "script": "{v.Compose()}",
+    "data": {
+      "v": [
+        1,
+        2
+      ]
+    },
+    "expected": "\n",
+    "csharp": "1, 2"
+  },
+  {
+    "name": "render-large-numbers",
+    "script": "{v}",
+    "data": {
+      "v": [
+        9007199254740993,
+        0
+      ]
+    },
+    "expected": "\n",
+    "csharp": "9007199254740993, 0"
+  },
+  {
+    "name": "render-object-named",
+    "script": "{#show}\nSubtemplates:\n{#show:[{v}]}",
+    "data": {
+      "v": {
+        "id": 2
+      }
+    },
+    "expected": "",
+    "csharp": "{\"id\":2}"
+  },
+  {
+    "name": "render-empty-inline",
+    "script": "A{:[{v}]}B",
+    "data": {
+      "v": []
+    },
+    "expected": "",
+    "csharp": "A[]B"
+  },
+  {
+    "name": "render-json-null",
+    "script": "{v.ToJson()}",
+    "data": {
+      "v": null
+    },
+    "expected": "",
+    "csharp": "null"
+  },
+  {
+    "name": "render-json-flag",
+    "script": "{v.ToJson()}",
+    "data": {
+      "v": false
+    },
+    "expected": "{\"v\":false}",
+    "csharp": "false"
+  },
+  {
+    "name": "render-json-unselected",
+    "script": "{absent=>[{v.ToJson()}],[ok]}",
+    "data": {
+      "v": {}
+    },
+    "expected": "ok",
+    "csharp": "ok"
+  }
+]

@@ -190,23 +190,23 @@ public sealed class GenerationTests
         {
             var scripts = new Dictionary<string, string>
             {
-                ["custom"] = "{name.choose(name.ToJson())}",
-                ["upper"] = "{name.ToUpper(name.ToJson())}",
-                ["case"] = "{name.Case('a',name.ToJson(),'other')}",
-                ["shortCase"] = "{name.Case(name.ToJson())}",
-                ["group"] = "{name.GroupBy(name.ToJson(),name.ToJson())}",
-                ["where"] = "{name.Where(name.ToJson())}",
+                ["custom"] = "{name.choose(name.UnregisteredOperand())}",
+                ["upper"] = "{name.ToUpper(name.UnregisteredOperand())}",
+                ["case"] = "{name.Case('a',name.UnregisteredOperand(),'other')}",
+                ["shortCase"] = "{name.Case(name.UnregisteredOperand())}",
+                ["group"] = "{name.GroupBy(name.UnregisteredOperand(),name.UnregisteredOperand())}",
+                ["where"] = "{name.Where(name.UnregisteredOperand())}",
                 ["count"] = "{name.Count()}",
-                ["countPredicate"] = "{name.Count(name.ToJson())}",
-                ["index"] = "{name.Index(name.ToJson())}",
-                ["join"] = "{name.Join(name.ToJson())}",
-                ["named"] = "{name.#custom(name.ToJson())}",
+                ["countPredicate"] = "{name.Count(name.UnregisteredOperand())}",
+                ["index"] = "{name.Index(name.UnregisteredOperand())}",
+                ["join"] = "{name.Join(name.UnregisteredOperand())}",
+                ["named"] = "{name.#custom(name.UnregisteredOperand())}",
                 ["repeated"] = "{name.twice(name.tick())}",
                 ["lookup"] = "{[{name}|{[{name}].@ValueFunction()}|{name}].@ValueFunction('custom')}|{name}",
                 ["annotation"] = "{[{name}|{missing}|{[{missing}].@MissingValue('inner')}].@Initialize(name.tick()).@Capture(name.ToLower())}|{name}\n{missing}\nend",
                 ["annotationInclude"] = "{[{#message}].@Include('#pack')}",
                 ["unknownAnnotation"] = "{[{name.tick()}].@Unregistered(name.tick())}",
-                ["unknown"] = "{name.unregistered(name.ToJson())}"
+                ["unknown"] = "{name.unregistered(name.UnregisteredOperand())}"
             };
             foreach (var entry in scripts) File.WriteAllText(Path.Combine(input, "templates", entry.Key + ".template"), entry.Value);
             File.WriteAllText(Path.Combine(input, "subtemplates", "pack.template"),
@@ -423,6 +423,7 @@ public sealed class GenerationTests
     }
 
     [Theory]
+    [InlineData("render-data")]
     [InlineData("context-values")]
     [InlineData("computed-include-annotation-gap")]
     [InlineData("include-scope")]
@@ -514,12 +515,12 @@ public sealed class GenerationTests
                     Assert.Contains("Too few arguments for the Case method", reference.Error);
                     Assert.Contains("Too few arguments for the Case method", actual.Error);
                 }
-                // Approved context differences retain independent expectations for both runtimes.
+                // Approved rendering differences retain independent expectations for both runtimes.
                 if (item.TryGetProperty("csharp", out var contextOutput))
                 {
                     int contextExit = item.TryGetProperty("csharpExitCode", out var exit) ? exit.GetInt32() : expectedExit;
                     Assert.True(actual.Exit == contextExit, name + ": " + actual.Error);
-                    Match(contextOutput.GetString()!, actual.Output, name + " C# context");
+                    Match(contextOutput.GetString()!, actual.Output, name + " C# output");
                     continue;
                 }
                 // Approved exception in COMPLETION.md. C# retains indirectly included definitions.
@@ -953,8 +954,8 @@ public sealed class GenerationTests
             string input = Path.Combine(root, "input");
             Directory.CreateDirectory(Path.Combine(input, "templates"));
             Directory.CreateDirectory(Path.Combine(input, "subtemplates"));
-            File.WriteAllText(Path.Combine(input, "templates", "safe.template"), "{absent=>[{value.ToJson()}],[safe]}");
-            File.WriteAllText(Path.Combine(input, "templates", "stub.template"), "{value.ToJson()}");
+            File.WriteAllText(Path.Combine(input, "templates", "safe.template"), "{absent=>[{value.UnregisteredOperand()}],[safe]}");
+            File.WriteAllText(Path.Combine(input, "templates", "stub.template"), "{value.UnregisteredOperand()}");
             generated = new CSharpEmitter().Generate(new TextTemplateCompiler().CompileDirectory(input).Document!);
             File.WriteAllText(Path.Combine(root, "Generated.cs"), generated.Source);
             File.WriteAllText(Path.Combine(root, "Probe.cs"), """
@@ -974,7 +975,7 @@ public sealed class GenerationTests
             Assert.Equal(0, result.Exit);
             Assert.StartsWith("safe\n", result.Output);
             Assert.Contains("Generated.cs:", result.Output);
-            Assert.Contains("Call ToJson", result.Output);
+            Assert.Contains("Call UnregisteredOperand", result.Output);
         }
         finally { Directory.Delete(root, true); }
     }
@@ -1033,9 +1034,9 @@ public sealed class GenerationTests
             Assert.Equal(0, Program.Main(["--root", root, "--format", "json", "--output", json]));
             Assert.True(JsonDocument.Parse(File.ReadAllText(json)).RootElement.GetProperty("sources").TryGetProperty("templates/hello.template", out _));
             byte[] original = File.ReadAllBytes(output);
-            File.WriteAllText(Path.Combine(root, "templates", "unsupported.template"), "{firstName.ToJson()}");
+            File.WriteAllText(Path.Combine(root, "templates", "unsupported.template"), "{firstName.UnregisteredOperand()}");
             Assert.Equal(0, Program.Main(["--root", root, "--output", output]));
-            Assert.Contains("External(\"ToJson\",", File.ReadAllText(output));
+            Assert.Contains("External(\"UnregisteredOperand\",", File.ReadAllText(output));
             Assert.Equal(0, Program.Main(["--root", root, "--template", "hello", "--output", output]));
             Assert.Equal(original, File.ReadAllBytes(output));
             File.WriteAllText(Path.Combine(root, "templates", "unsupported.template"), "{");

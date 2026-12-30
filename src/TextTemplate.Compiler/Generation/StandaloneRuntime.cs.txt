@@ -226,21 +226,35 @@ internal sealed class EvaluationContext
         bool records = value.GetArrayLength() > 0;
         foreach (JsonElement item in value.EnumerateArray())
             if (item.ValueKind != JsonValueKind.Object) { records = false; break; }
-        if (records && !iterate) return ReadData(value, parent);
+        if (records && !iterate) return ReadData(value, parent, collapseSingleton: parent is not null);
+        return ReadArray(value, parent, iterate);
+    }
 
+    private static Data ReadArray(JsonElement value, Data? parent, bool iterate)
+    {
         Data? wrapper = iterate ? null : ValueContext(null, parent);
         Data list = new(new(StringComparer.Ordinal), wrapper ?? parent) { Items = new() };
+        Data? owner = wrapper ?? parent;
         foreach (JsonElement item in value.EnumerateArray())
-            list.Items.Add(ReadContextData(item, wrapper ?? parent));
+        {
+            // Keep nested arrays intact and delay numeric conversion until a method
+            // needs a number. JSON output must preserve integers beyond double precision.
+            list.Items.Add(item.ValueKind switch
+            {
+                JsonValueKind.Array => ReadArray(item, owner, iterate: false),
+                JsonValueKind.Number => ValueContext(item.Clone(), owner),
+                _ => ReadContextData(item, owner)
+            });
+        }
         if (wrapper is null) return list;
         wrapper.Values["_"] = list;
         return wrapper;
     }
 
-    private static Data ReadData(JsonElement value, Data? parent)
+    private static Data ReadData(JsonElement value, Data? parent, bool collapseSingleton = true)
     {
-        // Retain legacy singleton handling for ordinary reads and record lists.
-        if (value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 1) return ReadData(value[0], parent);
+        // Retain legacy singleton handling for ordinary reads and record contexts.
+        if (collapseSingleton && value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 1) return ReadData(value[0], parent);
         Data data = new Data(new(StringComparer.Ordinal), parent);
         if (value.ValueKind == JsonValueKind.Array)
         {
@@ -253,14 +267,16 @@ internal sealed class EvaluationContext
                 data.Values[property.Name] = property.Value.Clone();
         }
         // A raw method receiver still uses the legacy data representation.
-        else if (value.ValueKind == JsonValueKind.String) data.Values["_"] = value.GetString();
+        else if (value.ValueKind == JsonValueKind.String) return ValueContext(value.GetString(), parent);
         else if (value.ValueKind == JsonValueKind.Null) throw new InvalidOperationException("Null list data is not a legacy data context.");
         return data;
     }
-    internal object? Lookup(string path, bool forContext = false)
-        => valueFunction is null ? LookupDefault(path, forContext) : valueFunction(new ValueLookup(this, path, forContext)).Raw;
-    internal object? LookupDefault(string path, bool forContext = false)
+    internal enum LookupKind { Ordinary, Context, Output }
+    internal object? Lookup(string path, LookupKind kind = LookupKind.Ordinary)
+        => valueFunction is null ? LookupDefault(path, kind) : valueFunction(new ValueLookup(this, path, kind)).Raw;
+    internal object? LookupDefault(string path, LookupKind kind = LookupKind.Ordinary)
     {
+        bool forContext = kind == LookupKind.Context;
         object? Find(Data data, string key)
         {
             int dot = key.IndexOf('.');
@@ -270,6 +286,9 @@ internal sealed class EvaluationContext
             {
                 if (found is JsonElement { ValueKind: JsonValueKind.Array } array)
                 {
+                    // Rendering must retain empty and singleton arrays independently of
+                    // the legacy method receiver's singleton and missing-value rules.
+                    if (kind == LookupKind.Output && dot < 0) return ReadArray(array, data, iterate: true);
                     if (forContext && dot < 0) return ReadContextData(array, data, path == "_");
                     if (array.GetArrayLength() == 0) return MissingValue(path);
                 }
@@ -312,13 +331,7 @@ internal sealed class EvaluationContext
         Data data = new Data(new(StringComparer.Ordinal), null) { Items = new() };
         foreach (object? value in values)
         {
-            if (value is Data child) data.Items.Add(child);
-            else
-            {
-                Data item = new Data(new(StringComparer.Ordinal), data);
-                if (value is string) item.Values["_"] = value;
-                data.Items.Add(item);
-            }
+            data.Items.Add(value as Data ?? ValueContext(value, data));
         }
         return data;
     }
@@ -420,7 +433,7 @@ internal sealed class EvaluationContext
     internal object? Context(object? value, Func<EvaluationContext, object?> body, Func<object?>? fallback = null, Func<EvaluationContext, object?>? replay = null)
     {
         // A rendered sequence is already output, not a scalar data source.
-        if (value is RenderedList) return Compose(value);
+        if (value is RenderedList) return Compose(value, contextInput: true);
         value = Intermediate(value);
         if (value is Missing) return fallback is null ? value : fallback();
         Data target;
@@ -1004,6 +1017,7 @@ internal sealed class EvaluationContext
     {
         string text => text, TemplateDate date => date.Render(), bool flag => flag ? "true" : "false",
         double number => NumberText(number),
+        JsonElement { ValueKind: JsonValueKind.Number } number => number.GetRawText(),
         _ => throw new NotImplementedException("Non-scalar composition requires list/data formatting, which is not implemented yet.")
     };
     private static string NumberText(double number)
@@ -1016,8 +1030,26 @@ internal sealed class EvaluationContext
         if (exponent >= -6 && exponent < 21) return number.ToString("0.####################", CultureInfo.InvariantCulture);
         return text[..e] + "e" + (exponent >= 0 ? "+" : "-") + Math.Abs(exponent).ToString(CultureInfo.InvariantCulture);
     }
+    private static string FormatData(Data data)
+    {
+        if (data.Items is not { Count: > 0 } items) return TemplateJson.Serialize(data);
+        var values = new List<string>(items.Count);
+        Type? elementType = null;
+        foreach (Data child in items)
+        {
+            if (!child.IsValueContext) return TemplateJson.Serialize(data);
+            object? scalar = child.Values["_"];
+            if (scalar is not (string or double or bool or JsonElement { ValueKind: JsonValueKind.Number }))
+                return TemplateJson.Serialize(data);
+            elementType ??= scalar.GetType();
+            if (elementType != scalar.GetType()) return TemplateJson.Serialize(data);
+            values.Add(Scalar(scalar));
+        }
+        return string.Join(", ", values);
+    }
+
     // Retain the fragment hierarchy until rendering; a missing value removes its entire line.
-    internal static string? Compose(object? value, List<string>? bulletKeys = null, bool exposeMissing = false)
+    internal static string? Compose(object? value, List<string>? bulletKeys = null, bool exposeMissing = false, bool contextInput = false)
     {
         List<string> lines = new List<string> { "" };
         bool skipping = false;
@@ -1056,27 +1088,21 @@ internal sealed class EvaluationContext
                 {
                     item = data.Items is null ? "" : new RenderedList(data.Items.ConvertAll(_ => (object?)""));
                 }
-                else if (data.Items is not null)
+                else if (data.IsValueContext)
                 {
-                    List<string> scalars = new();
-                    bool scalarList = true;
-                    foreach (Data child in data.Items)
-                    {
-                        if (!child.Values.TryGetValue("_", out object? scalar) || !Condition(scalar)) { scalarList = false; break; }
-                        scalars.Add(Scalar(scalar!));
-                    }
-                    // Raw object-data lists retain their layout. A dictionary contributes
-                    // no text unless its scalar '_' value can be interpolated.
-                    item = scalarList ? string.Join(", ", scalars) : new RenderedList(new List<object?>(data.Items));
+                    Visit(data.Values["_"], indent);
+                    return;
                 }
-                else if (data.Values.TryGetValue("_", out object? scalar) && Condition(scalar)) item = scalar;
-                else return;
+                // Context input retains the layout of a collected sequence. Only
+                // interpolate records as JSON when they actually reach output.
+                else if (contextInput && data.Items is null) return;
+                else item = FormatData(data);
             }
             if (item is Arguments arguments) item = new RenderedList(arguments.Items);
             if (item is RenderedList rendered)
             {
                 if (rendered.Items.Count == 0) return;
-                string preview = Compose(rendered.Items[0]) ?? "";
+                string preview = Compose(rendered.Items[0], contextInput: contextInput) ?? "";
                 bool startsWithBullet = Regex.IsMatch(preview, @"^\s*\x01\{\.\}");
                 if (indent?.Contains("\x01{.}") == true)
                 {

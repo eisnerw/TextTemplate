@@ -203,6 +203,33 @@ resource paths still resolve before rendering.
 
 These rules intentionally differ from Node. See [C# value contexts](DESIGN.md#c-value-contexts).
 
+## Rendering data in generated C#
+
+A field can be printed directly, formatted with a template, or serialized with
+`.ToJson()`. For example, given this input
+
+```json
+{"person":{"name":"Ada","age":30},"colors":["red","blue"]}
+```
+
+| Template | Output |
+| --- | --- |
+| `{person}` | `{"name":"Ada","age":30}` |
+| `{person:[{name} is {age}]}` | `Ada is 30` |
+| `{colors}` | `red, blue` |
+| `{colors.ToJson()}` | `["red","blue"]` |
+
+Nonempty arrays of strings, numbers or booleans of a single type use a comma
+and space between values. Objects and all other arrays use compact JSON.
+This includes empty arrays, nested arrays, arrays with nulls and mixed types.
+Direct null and missing fields retain their usual line and replacement rules.
+A present null passed to `.ToJson()` becomes the text `null`.
+
+JSON includes the data fields in order, including any real `_` property.
+Synthetic value contexts serialize their underlying values. Parent links and
+runtime state are omitted. Explicit formatting still controls layout and bullets.
+The data-only `.ToJson()` method does not expose template source.
+
 ## Resolve data from a C# host
 
 Pass a synchronous `resolveData` callback to `GeneratedTemplates.Render` to

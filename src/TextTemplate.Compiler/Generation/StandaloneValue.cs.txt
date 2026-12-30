@@ -85,6 +85,8 @@ public sealed class TemplateValue
         [System.Runtime.CompilerServices.CallerFilePath] string file = "",
         [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
         => Dispatch("ToDate", arguments ?? [], value => context.ToDate(file + ":" + line, value, Arguments(arguments ?? [])));
+    internal TemplateValue ToJson()
+        => Dispatch("ToJson", [], value => value is EvaluationContext.Missing ? value : TemplateJson.Serialize(value));
     internal TemplateValue Compose(params Func<object?>[] arguments)
         => Dispatch("Compose", arguments, value => Builtins.Compose(context, value, Arguments(arguments)));
     internal TemplateValue IfMissing(params Func<object?>[] arguments)

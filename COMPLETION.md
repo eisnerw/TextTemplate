@@ -73,8 +73,9 @@ continue to report invalid-date errors.
   arguments stop rendering with the same diagnostic, omitting Node's internal
   TypeError stack trace. See `tests/node-reference/switch-cases.json`.
 - [x] Scalar, null, empty and mixed-array contexts with explicit `_` iteration.
-- [ ] Remaining non-scalar composition and comparison paths. Separate valid
-  legacy behavior from genuine input errors.
+- [x] Implicit JSON for objects and structured collections, comma-separated
+  scalar arrays and explicit `.ToJson()` for data values.
+- [ ] Characterize and implement remaining non-scalar comparisons.
 - [ ] Audit generic emitter fallbacks against the frozen grammar and documented
   methods. Unknown unregistered extension methods should remain explicit errors.
 
@@ -89,6 +90,13 @@ continue to report invalid-date errors.
   the rule that original source belongs only in generated comments.
 
 ## Approved compatibility exceptions
+
+[Default data rendering](DESIGN.md#default-data-rendering) preserves object and
+array structure where Node produced blank lines or empty text. Nonempty arrays
+of one scalar type render as comma-separated values. The no-argument data
+method `.ToJson()` produces compact JSON, including for scalar arrays. Separate
+Node and C# results appear in `render-data-cases.json` and affected list and
+index fixtures.
 
 [C# value contexts](DESIGN.md#c-value-contexts) expose scalars and collections
 through `_`. Empty arrays and empty strings open a context, as does explicit
