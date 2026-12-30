@@ -37,7 +37,7 @@ continue to report invalid-date errors.
    emitter and compare standalone output, including nested scope and resets.
 2. Exercise include layouts and chains, tracking definition visibility and
    annotation inheritance across each call.
-3. Classify short Case forms, non-object contexts and structured composition
+3. Classify non-object contexts and structured composition
    by reference output or failure. Cover valid forms and preserve observed errors.
 4. Audit remaining fallbacks against grammar productions and registered methods.
 5. Resolve the diagnostics and ToJson design questions below before implementing
@@ -66,8 +66,13 @@ continue to report invalid-date errors.
 - [x] Ordinary method chains on local and shared include units. Apply annotations
   in order, export direct definitions and execute methods even when the result
   is discarded. See `tests/node-reference/dynamic-include-cases.json`.
-- [ ] Too-short Case forms, non-object contexts, and remaining non-scalar
-  composition paths. Separate valid legacy behavior from genuine input errors.
+- [x] `Case` requires at least three arguments for scalar receivers. With no
+  match, odd argument counts use the final argument and even counts retain
+  the receiver. Missing receivers bypass validation. One or two arguments
+  report an error and retain the receiver when the host continues. Zero
+  arguments stop rendering with the same diagnostic, omitting Node's internal
+  TypeError stack trace. See `tests/node-reference/switch-cases.json`.
+- [ ] Non-object contexts and remaining non-scalar composition paths. Separate valid legacy behavior from genuine input errors.
 - [ ] Audit generic emitter fallbacks against the frozen grammar and documented
   methods. Unknown unregistered extension methods should remain explicit errors.
 

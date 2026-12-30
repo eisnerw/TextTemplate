@@ -842,17 +842,15 @@ public sealed class CSharpEmitter
                 else if (node.Value == "Case")
                 {
                     var caseArgs = node.Children.Skip(1).SelectMany(child => child.Children).ToList();
-                    // TODO: Characterize too-short Case argument forms (fewer than three arguments).
+                    string input = ReferenceEquals(node.Children[0], replayReceiver) ? "Context.Current" : node.Children[0].Kind == SyntaxKind.Call ? Call(node.Children[0])
+                        : Collected(node.Children[0]);
                     if (caseArgs.Count < 3)
                     {
-                        string input = node.Children[0].Kind == SyntaxKind.Call ? Call(node.Children[0]) : Collected(node.Children[0]);
-                        expression = "External(\"Case\", () => " + input + ", [" + string.Join(", ", caseArgs.Select(arg => "() => " + Call(arg))) + "]).Raw";
+                        expression = Fluent(input) + ".Case([" + string.Join(", ", caseArgs.Select(arg => "() => " + Call(arg))) + "]).Raw";
                     }
                     else
                     {
                         string function = Unique("selectCase", current.Names);
-                        string input = ReferenceEquals(node.Children[0], replayReceiver) ? "Context.Current" : node.Children[0].Kind == SyntaxKind.Call ? Call(node.Children[0])
-                            : Collected(node.Children[0]);
                         var body = new StringBuilder(SourceComment(node, source, "        "));
                         body.Append("        object? ").Append(function).Append("(object? value)\n        {\n")
                             .Append("            value = EvaluationContext.Intermediate(value);\n")

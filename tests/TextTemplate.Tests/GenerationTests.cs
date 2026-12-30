@@ -501,10 +501,18 @@ public sealed class GenerationTests
                 var reference = RunInTimeZone(zone, "node", Repository(), "tools/node-reference/cli.mjs", "--template", name, "--template-root", root, "--data-file", dataFile);
                 int expectedExit = item.TryGetProperty("exitCode", out var exitCode) ? exitCode.GetInt32() : 0;
                 Assert.True(reference.Exit == expectedExit, reference.Error);
-                Match(item.GetProperty("expected").GetString()!, reference.Output, name + " reference");
+                // Node's zero-argument Case error includes a machine-specific stack trace.
+                string referenceText = suite == "switch" && name == "case-short-zero"
+                    ? reference.Output.Split('\n')[0] : reference.Output;
+                Match(item.GetProperty("expected").GetString()!, referenceText, name + " reference");
                 (int Exit, string Output, string Error) Render(string? overrideZone) =>
                     RunInTimeZone(overrideZone, "dotnet", root, "bin/runner/TextTemplate.Runner.dll", "--template", name, "--data-file", dataFile, "--data-root", resourceRoot);
                 var actual = Render(zone);
+                if (suite == "switch" && expectedExit != 0 && name.StartsWith("case-short-", StringComparison.Ordinal))
+                {
+                    Assert.Contains("Too few arguments for the Case method", reference.Error);
+                    Assert.Contains("Too few arguments for the Case method", actual.Error);
+                }
                 // Approved exception in COMPLETION.md. C# retains indirectly included definitions.
                 if (suite == "dynamic-include" && name == "transitive-include-visibility")
                 {

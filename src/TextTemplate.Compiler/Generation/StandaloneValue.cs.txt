@@ -39,6 +39,21 @@ public sealed class TemplateValue
             ? method(new ExtensionCall(context, EvaluationContext.Intermediate(value), arguments)).Raw
             : fallback(value));
     }
+    // Short calls still allow an extension override. The built-in never evaluates their operands.
+    internal TemplateValue Case(Func<object?>[] arguments,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+        => Dispatch("Case", arguments, value =>
+        {
+            value = EvaluationContext.Intermediate(value);
+            if (value is null or EvaluationContext.Missing) return value;
+            if (value is EvaluationContext.Data or EvaluationContext.Arguments) return null;
+            const string message = "Too few arguments for the Case method";
+            string location = file + ":" + line;
+            if (arguments.Length == 0) throw new InvalidOperationException(location + ": " + message);
+            context.ReportError(message, location);
+            return value;
+        });
     internal TemplateValue Case(Func<object?, object?> select, params Func<object?>[] arguments)
         => Dispatch("Case", arguments, select);
     internal TemplateValue Call(string name, params Func<object?>[] arguments)

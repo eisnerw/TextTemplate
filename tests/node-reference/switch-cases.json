@@ -110,5 +110,64 @@
       "value": "cat"
     },
     "expected": "yes"
+  },
+  {
+    "name": "case-short-zero",
+    "script": "L{value.Case()}R",
+    "data": {
+      "value": "cat"
+    },
+    "expected": "EXCEPTION TypeError: Cannot read properties of undefined (reading 'line')",
+    "exitCode": 1
+  },
+  {
+    "name": "case-short-one",
+    "script": "L{value.Case(value.Unknown())}R",
+    "data": {
+      "value": "cat"
+    },
+    "expected": "LcatR",
+    "exitCode": 1,
+    "preserveErrorOutput": true
+  },
+  {
+    "name": "case-short-two",
+    "script": "L{value.Case('cat','yes')}R",
+    "data": {
+      "value": "cat"
+    },
+    "expected": "LcatR",
+    "exitCode": 1,
+    "preserveErrorOutput": true
+  },
+  {
+    "name": "case-short-null",
+    "script": "L{value.Case()}R",
+    "data": {
+      "value": null
+    },
+    "expected": ""
+  },
+  {
+    "name": "case-short-object",
+    "script": "L{value.Case('cat','yes')}R",
+    "data": {
+      "value": {}
+    },
+    "expected": ""
+  },
+  {
+    "name": "case-short-missing",
+    "script": "start\nL{absent.Case()}R\nL{absent.Case('a')}R\nL{absent.Case('a','hit')}R\nend",
+    "data": {},
+    "expected": "start\nend"
+  },
+  {
+    "name": "case-six-unmatched",
+    "script": "{value.Case('a','A','b','B','c','C').IfMissing('fallback')}",
+    "data": {
+      "value": "z"
+    },
+    "expected": "z"
   }
 ]
