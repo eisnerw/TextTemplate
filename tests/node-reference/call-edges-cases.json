@@ -1,0 +1,213 @@
+[
+  {
+    "name": "data-annotation",
+    "script": "{name.@MissingValue('x')}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "Alice"
+  },
+  {
+    "name": "object-annotation",
+    "script": "{a.@MissingValue('x')}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "",
+    "csharp": "{\"x\":1}"
+  },
+  {
+    "name": "data-include",
+    "script": "{name.@Include()}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "Alice"
+  },
+  {
+    "name": "empty-inline-include",
+    "script": "{[hello].@Include()}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "",
+    "exitCode": 2,
+    "csharpExitCode": 1,
+    "csharpError": "@Include requires a subtemplate name.",
+    "csharp": ""
+  },
+  {
+    "name": "empty-named-include",
+    "script": "{#show.@Include()}\nSubtemplates:\n{#show:[hello]}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "",
+    "exitCode": 2,
+    "csharpExitCode": 1,
+    "csharpError": "@Include requires a subtemplate name.",
+    "csharp": ""
+  },
+  {
+    "name": "ignored-before",
+    "script": "{name.@MissingValue(name.Log('ran')).ToUpper()}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "ALICE",
+    "logs": []
+  },
+  {
+    "name": "ignored-after",
+    "script": "{name.ToLower().@Include(name.Log('ran'))}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "alice",
+    "logs": []
+  },
+  {
+    "name": "json-extra-order",
+    "script": "{a.ToJson(name.Log('one'),name.Log('two'))}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "{\n   \"x\": 1\n}",
+    "csharp": "{\"x\":1}",
+    "logs": [
+      "one",
+      "two"
+    ]
+  },
+  {
+    "name": "json-extra-string",
+    "script": "{name.ToJson(name.Log('one'))}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "{\"name\":\"Alice\"}",
+    "csharp": "\"Alice\"",
+    "logs": [
+      "one"
+    ]
+  },
+  {
+    "name": "json-extra-missing",
+    "script": "{absent.ToJson(name.Log('one'))}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": "{\"absent\":{\"type\":\"missing\",\"key\":\"absent\"}}",
+    "csharp": "",
+    "logs": [
+      "one"
+    ]
+  },
+  {
+    "name": "list-annotation",
+    "script": "{rows:name.@MissingValue('x')}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      },
+      "rows": [
+        {
+          "name": "Al"
+        },
+        {
+          "name": "Bo"
+        }
+      ]
+    },
+    "expected": "Al\nBo"
+  },
+  {
+    "name": "list-annotation-join",
+    "script": "{rows:name.@MissingValue('x').Join(',')}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      },
+      "rows": [
+        {
+          "name": "Al"
+        },
+        {
+          "name": "Bo"
+        }
+      ]
+    },
+    "expected": "Al,Bo"
+  },
+  {
+    "name": "lazy-include",
+    "script": "{absent=>[{[hello].@Include()}],[safe]}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      },
+      "rows": [
+        {
+          "name": "Al"
+        },
+        {
+          "name": "Bo"
+        }
+      ]
+    },
+    "expected": "safe"
+  },
+  {
+    "name": "json-extra-chain",
+    "script": "{a.ToJson('x').ToUpper()}",
+    "data": {
+      "name": "Alice",
+      "a": {
+        "x": 1
+      },
+      "rows": [
+        {
+          "name": "Al"
+        },
+        {
+          "name": "Bo"
+        }
+      ]
+    },
+    "expected": "{\n   \"X\": 1\n}",
+    "csharp": "{\"X\":1}"
+  }
+]

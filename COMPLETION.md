@@ -31,13 +31,7 @@ message. These edge cases are excluded from the completion backlog; the marker
 is an error, not successful rendered template output. Invalid supported inputs
 continue to report invalid-date errors.
 
-## Implementation order
-
-1. Characterize annotation calls on data, including scope and resets.
-2. Check how Node handles extra data-method arguments and empty includes.
-3. Run full validation.
-
-## Execution coverage still to finish
+## Additional execution coverage
 
 - [x] `@MissingValue(field)` for string data with `{key}` substitution, zero and
   false, nested scope, unused numeric replacements, and `@MissingValue()` reset.
@@ -82,18 +76,20 @@ methods and annotations still require host registration. Subtemplate sections
 are handled during definition registration. Inline method calls remain deferred
 because the attempted syntax failed in Node (see DESIGN.md).
 
-The following valid Node inputs still reach fallback paths in C#. The probes
-used `{"a":{"x":1},"b":[1]}`.
+The regression cases in `tests/node-reference/call-edges-cases.json` cover
+the remaining method and annotation cases from the audit.
 
-- Deferred for debugging review — annotation reads outside annotation arguments. Node renders
-  `{@.bulletMode}` as `implicit` and `{@}` and `{@foo}` as empty text.
-  Review editor-only source and token inspection separately.
-- [ ] Characterize annotations on data receivers. Node renders
-  `{a.@MissingValue('x')}` and `{a.@Include()}` as empty text.
-  Check zero-argument includes on template receivers separately.
-- [ ] Resolve extra arguments to data `.ToJson()`. Node renders
-  `{a.ToJson('x')}` as a pretty-printed object containing `x` with value 1.
-  Check argument evaluation before extending the no-argument C# method.
+- [x] Annotations on data receivers skip their arguments. Ordinary methods
+  still run in order, and list receivers still collect one value per row.
+- [x] Empty `@Include()` on inline and named templates fails when reached.
+  Node attempts to resolve `/subtemplate/`. C# reports the missing name
+  directly at the generated call site.
+- [x] Data `.ToJson()` evaluates extra arguments in order and ignores their
+  values. Registered extensions retain control of argument evaluation.
+
+Annotation reads outside annotation arguments remain deferred for debugging
+review. Node renders `{@.bulletMode}` as `implicit` and `{@}` and `{@foo}` as
+empty text.
 
 ## Diagnostics
 
@@ -113,7 +109,7 @@ same string. `equality-cases.json` records the separate expected results.
 
 [Default data rendering](DESIGN.md#default-data-rendering) preserves object and
 array structure where Node produced blank lines or empty text. Nonempty arrays
-of one scalar type render as comma-separated values. The no-argument data
+of one scalar type render as comma-separated values. The data
 method `.ToJson()` produces compact JSON, including for scalar arrays. Separate
 Node and C# results appear in `render-data-cases.json` and affected list and
 index fixtures.

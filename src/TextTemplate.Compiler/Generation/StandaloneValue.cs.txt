@@ -97,8 +97,13 @@ public sealed class TemplateValue
         [System.Runtime.CompilerServices.CallerFilePath] string file = "",
         [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
         => Dispatch("ToDate", arguments ?? [], value => context.ToDate(file + ":" + line, value, Arguments(arguments ?? [])));
-    internal TemplateValue ToJson()
-        => Dispatch("ToJson", [], value => value is EvaluationContext.Missing ? value : TemplateJson.Serialize(value));
+    internal TemplateValue ToJson(params Func<object?>[] arguments)
+        => Dispatch("ToJson", arguments, value =>
+        {
+            // Node evaluates ordinary method arguments even when serialization ignores them.
+            foreach (var argument in arguments) _ = EvaluationContext.Intermediate(Unwrap(argument()));
+            return value is EvaluationContext.Missing ? value : TemplateJson.Serialize(value);
+        });
     internal TemplateValue Compose(params Func<object?>[] arguments)
         => Dispatch("Compose", arguments, value => Builtins.Compose(context, value, Arguments(arguments)));
     internal TemplateValue IfMissing(params Func<object?>[] arguments)

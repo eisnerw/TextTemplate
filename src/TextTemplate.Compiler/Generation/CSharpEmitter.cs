@@ -315,7 +315,7 @@ public sealed class CSharpEmitter
             string prefix = (lambda ? context + " => " : "") + context + ".";
             if (call.Value == "@Include")
             {
-                if (args.Count == 0) return null;
+                if (args.Count == 0) return prefix + "MissingIncludeName(SourceLocation())";
                 return prefix + "Include(" + string.Join(", ", args.Select(arg => "() => " + AnnotationArgument(arg))) + ")";
             }
             string arguments = string.Join(", ", args.Select(AnnotationArgument));
@@ -831,10 +831,18 @@ public sealed class CSharpEmitter
                 var annotations = calls.Where(call => call.Value!.StartsWith('@')).ToList();
                 if (annotations.Count > 0)
                 {
-                    var emittedAnnotations = receiver.Kind is SyntaxKind.InlineTemplate or SyntaxKind.NamedSubtemplate
-                        ? annotations.Select(call => Annotation(call, source: source)).ToArray()
-                        : null;
-                    if (emittedAnnotations is null || emittedAnnotations.Any(annotation => annotation is null))
+                    // Node skips annotations and their operands on data receivers.
+                    // Preserve ordinary methods in their original order.
+                    if (receiver.Kind is not (SyntaxKind.InlineTemplate or SyntaxKind.NamedSubtemplate))
+                    {
+                        // An annotation-only chain still collects a method receiver per row.
+                        var unannotated = WithoutAnnotations(node);
+                        expression = ReferenceEquals(unannotated, receiver) && receiver.Value?.StartsWith('^') != true
+                            ? Collected(receiver) : Call(unannotated);
+                        break;
+                    }
+                    var emittedAnnotations = annotations.Select(call => Annotation(call, source: source)).ToArray();
+                    if (emittedAnnotations.Any(annotation => annotation is null))
                         expression = Stub();
                     else
                     {
@@ -898,11 +906,11 @@ public sealed class CSharpEmitter
                         expression = Fluent(input) + "\n            .Case(" + function + ", " + string.Join(", ", caseArgs.Select(arg => "() => " + Call(arg))) + ").Raw";
                     }
                 }
-                else if (node.Value == "ToJson" && !node.Children.Skip(1).SelectMany(child => child.Children).Any()
-                    && receiver.Kind is not (SyntaxKind.NamedSubtemplate or SyntaxKind.InlineTemplate))
+                else if (node.Value == "ToJson" && receiver.Kind is not (SyntaxKind.NamedSubtemplate or SyntaxKind.InlineTemplate))
                 {
                     // Serialize data only. Never embed the receiver's source text.
-                    expression = Fluent(Call(node.Children[0])) + ".ToJson().Raw";
+                    string arguments = string.Join(", ", node.Children.Skip(1).SelectMany(child => child.Children).Select(arg => "() => " + Call(arg)));
+                    expression = Fluent(Call(node.Children[0])) + ".ToJson(" + arguments + ").Raw";
                 }
                 // No-argument Count retains its distinct legacy counting rules.
                 else if (node.Value!.StartsWith('#') || (node.Value == "Count" && !node.Children.Skip(1).SelectMany(child => child.Children).Any()) || node.Value is "Log" or "Index" or "EncodeFor" or "ToDate" or "Compose" or "IfMissing" or "Join" or "Align" or "Trim" or "StartsWith" or "EndsWith" or "Contains" or "Replace" or "Substr" or "IndexOf" or "LastIndexOf" or "EndIndexOf" or "ToUpper" or "ToLower" or "GreaterThan" or "LessThan" or "Matches" or "Assert")

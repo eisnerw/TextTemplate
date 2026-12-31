@@ -42,7 +42,9 @@ parent links, unwraps synthetic value contexts and retains real `_` fields.
 Rendering fails on unsupported or cyclic data. Debugger inspection can instead
 provide an explanatory fallback or preview already evaluated content.
 
-The no-argument `.ToJson()` on a data value serializes the value itself. Node
+The built-in `.ToJson()` on a data value serializes the value itself. Extra
+arguments run left to right in caller scope. Their values do not change the
+JSON. Extensions still receive deferred arguments through dispatch. Node
 sometimes returns a dictionary keyed by the original expression. C# keeps
 expressions in comments only. Calls on inline or named templates that would
 expose original template source raise a runtime error when reached.

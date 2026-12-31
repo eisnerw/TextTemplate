@@ -713,6 +713,8 @@ internal sealed class EvaluationContext
             return child.RenderValue(result);
         return result;
     }
+    internal EvaluationContext MissingIncludeName(string location)
+        => throw new InvalidOperationException(location + ": @Include requires a subtemplate name.");
     internal EvaluationContext Include(Func<object?> name, params Func<object?>[] extraArguments)
     {
         int before = invocations.Value;

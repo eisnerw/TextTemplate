@@ -223,13 +223,24 @@ Nonempty arrays of strings, numbers or booleans of a single type use a comma
 and space between values. Objects and all other arrays use compact JSON.
 This includes empty arrays, nested arrays, arrays with nulls and mixed types.
 Direct null and missing fields retain their usual line and replacement rules.
-A present null passed to `.ToJson()` becomes the text `null`.
+A present null passed to `.ToJson()` becomes the text `null`. The built-in
+method evaluates extra arguments from left to right and ignores their values.
 
 JSON includes the data fields in order, including any real `_` property.
 Synthetic value contexts serialize their underlying values. Parent links and
 runtime state are omitted. Explicit formatting still controls layout and bullets.
 Calling `.ToJson()` on an inline or named template raises a runtime error
 because the generated program keeps template source only in comments.
+
+## Annotation receivers
+
+Apply annotations to inline or named templates. For example,
+`{[{name}].@MissingValue('unknown')}` supplies a replacement when `name` is
+missing. On a data value, `{name.@MissingValue('unknown')}` skips the annotation
+and its arguments. Other methods in the chain still run.
+
+On a template, `@Include()` requires a subtemplate name. Omitting the name
+raises an error only if execution reaches the include.
 
 ## Comparing objects and arrays
 

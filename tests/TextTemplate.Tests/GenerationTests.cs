@@ -192,6 +192,7 @@ public sealed class GenerationTests
             {
                 ["custom"] = "{name.choose(name.UnregisteredOperand())}",
                 ["upper"] = "{name.ToUpper(name.UnregisteredOperand())}",
+                ["dataJson"] = "{name.ToJson(name.UnregisteredOperand())}",
                 ["templateJson"] = "{[hello].ToJson(name.UnregisteredOperand())}",
                 ["case"] = "{name.Case('a',name.UnregisteredOperand(),'other')}",
                 ["shortCase"] = "{name.Case(name.UnregisteredOperand())}",
@@ -263,7 +264,7 @@ public sealed class GenerationTests
                                 _ = lookup.ToString();
                                 return TemplateValue.From("[" + lookup.DefaultValue().Render() + "]");
                             });
-                        foreach (string name in new[] { "custom", "upper", "templateJson", "case", "shortCase", "group", "where", "count", "countPredicate", "index", "join", "named", "repeated", "lookup" })
+                        foreach (string name in new[] { "custom", "upper", "dataJson", "templateJson", "case", "shortCase", "group", "where", "count", "countPredicate", "index", "join", "named", "repeated", "lookup" })
                             Console.WriteLine(GeneratedTemplates.Render(name, data.RootElement, extensions: extensions));
                         Console.WriteLine(GeneratedTemplates.Render("annotation", data.RootElement, extensions: extensions));
                         Console.WriteLine(GeneratedTemplates.Render("annotationInclude", data.RootElement, extensions: extensions));
@@ -326,7 +327,7 @@ public sealed class GenerationTests
             Assert.True(build.Exit == 0, build.Output + build.Error);
             var actual = Run("dotnet", output, "bin/Debug/net10.0/GeneratedTemplates.dll");
             Assert.True(actual.Exit == 0, actual.Error);
-            Assert.Equal("Alice\noverride\njson\ncase\ncase\ngroup\nwhere\ncount\ncount\nindex\njoin\nnamed\n12\n[Alice]|Alice|[Alice]|Alice\nAlice!|alice!|inner|Alice\nend\nfrom include\n1\nOK\n", actual.Output);
+            Assert.Equal("Alice\noverride\njson\njson\ncase\ncase\ngroup\nwhere\ncount\ncount\nindex\njoin\nnamed\n12\n[Alice]|Alice|[Alice]|Alice\nAlice!|alice!|inner|Alice\nend\nfrom include\n1\nOK\n", actual.Output);
             // Regeneration leaves the handwritten source intact and includes it again.
             string before = File.ReadAllText(Path.Combine(extensions, "Probe.cs"));
             Assert.Equal(0, Program.Main(["--root", input, "--output", output]));
@@ -462,6 +463,7 @@ public sealed class GenerationTests
     }
 
     [Theory]
+    [InlineData("call-edges")]
     [InlineData("diagnostics")]
     [InlineData("structured-errors")]
     [InlineData("equality")]
@@ -552,7 +554,7 @@ public sealed class GenerationTests
                 (int Exit, string Output, string Error) Render(string? overrideZone) =>
                     RunInTimeZone(overrideZone, "dotnet", root, "bin/runner/TextTemplate.Runner.dll", "--template", name, "--data-file", dataFile, "--data-root", resourceRoot);
                 var actual = Render(zone);
-                if (suite == "diagnostics")
+                if (item.TryGetProperty("logs", out var expectedLogs))
                 {
                     var report = RunInTimeZone(zone, "node", Repository(), "tools/node-reference/cli.mjs",
                         "--template", name, "--template-root", root, "--data-file", dataFile, "--report-json");
@@ -561,12 +563,12 @@ public sealed class GenerationTests
                     string[] nodeLogs = trace.RootElement.GetProperty("debugLog").EnumerateArray()
                         .Select(entry => entry.GetString()!).Where(entry => entry.StartsWith("0\tlogging: ", StringComparison.Ordinal)).ToArray();
                     string[] logs = actual.Error.Split('\n').Where(line => line.StartsWith("Log ", StringComparison.Ordinal)).ToArray();
-                    Assert.Equal(item.GetProperty("logs").GetArrayLength(), logs.Length);
+                    Assert.Equal(expectedLogs.GetArrayLength(), logs.Length);
                     Assert.Equal(nodeLogs.Length, logs.Length);
                     for (int i = 0; i < logs.Length; i++)
                     {
                         Assert.Matches(@"^Log .+\.cs:[1-9]\d* ", logs[i]);
-                        string expectedLog = item.GetProperty("logs")[i].GetString()!;
+                        string expectedLog = expectedLogs[i].GetString()!;
                         Assert.Contains(expectedLog, nodeLogs[i]);
                         Assert.EndsWith(" " + expectedLog, logs[i].TrimEnd());
                     }
@@ -587,6 +589,8 @@ public sealed class GenerationTests
                     Assert.Contains("Too few arguments for the Case method", reference.Error);
                     Assert.Contains("Too few arguments for the Case method", actual.Error);
                 }
+                if (suite == "call-edges" && expectedExit == 2)
+                    Assert.Contains("Unsupported resource path: /subtemplate/", reference.Error);
                 // Approved language differences retain independent expectations for both runtimes.
                 if (item.TryGetProperty("csharp", out var contextOutput))
                 {
